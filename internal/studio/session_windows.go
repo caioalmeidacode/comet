@@ -228,19 +228,19 @@ func (s *captureSession) finish() {
 	s.status = "Finalizando…"
 	s.layout()
 	go func() {
-		Store, err := rec.stop()
-		if err == nil && Store.Count() < 2 {
+		store, err := rec.stop()
+		if err == nil && store.Count() < 2 {
 			err = fmt.Errorf("gravação curta demais")
 		}
 		if err != nil {
-			Store.Remove()
+			store.Remove()
 			onUI(func() {
 				notify("Gravação descartada", err.Error())
 				closeSession()
 			})
 			return
 		}
-		it, err := Default.saveRecording(Store, func(v float64) {
+		it, err := Default.saveRecording(store, func(v float64) {
 			onUI(func() {
 				if active == s {
 					s.status = fmt.Sprintf("Gerando GIF  %d%%", int(v*100))
@@ -251,7 +251,7 @@ func (s *captureSession) finish() {
 				}
 			})
 		})
-		Store.Remove()
+		store.Remove()
 		onUI(func() {
 			if err != nil {
 				notify("Falha ao gerar o GIF", err.Error())
@@ -335,8 +335,8 @@ func closeSession() {
 	active = nil
 	if s.rec != nil && s.phase != "encoding" {
 		go func() {
-			if Store, _ := s.rec.stop(); Store != nil {
-				Store.Remove()
+			if store, _ := s.rec.stop(); store != nil {
+				store.Remove()
 			}
 		}()
 	}

@@ -20,7 +20,7 @@ type shot struct {
 
 type recorder struct {
 	region rect
-	Store  *gifs.Frames
+	store  *gifs.Frames
 	fps    int
 	maxMs  int
 	cursor bool
@@ -63,17 +63,17 @@ func cursorHotspot(h uintptr) point {
 }
 
 func startRecorder(region rect, path string, fps, maxMs int, cursor bool) (*recorder, error) {
-	Store, err := gifs.NewFrames(path, int(region.w()), int(region.h()))
+	store, err := gifs.NewFrames(path, int(region.w()), int(region.h()))
 	if err != nil {
 		return nil, err
 	}
-	r := &recorder{region: region, Store: Store, fps: fps, maxMs: maxMs, cursor: cursor, queue: make(chan shot, 12), done: make(chan struct{})}
+	r := &recorder{region: region, store: store, fps: fps, maxMs: maxMs, cursor: cursor, queue: make(chan shot, 12), done: make(chan struct{})}
 	size := int(region.w()) * int(region.h()) * 4
 	r.pool.New = func() any { return make([]byte, size) }
 	ready := make(chan error, 1)
 	go r.loop(ready)
 	if err := <-ready; err != nil {
-		Store.Remove()
+		store.Remove()
 		return nil, err
 	}
 	return r, nil
@@ -86,7 +86,7 @@ func (r *recorder) loop(ready chan error) {
 	go func() {
 		defer close(writerDone)
 		for s := range r.queue {
-			if err := r.Store.Add(s.buf, s.ts); err != nil && r.err == nil {
+			if err := r.store.Add(s.buf, s.ts); err != nil && r.err == nil {
 				r.err = err
 			}
 			r.pool.Put(s.buf)
@@ -98,7 +98,7 @@ func (r *recorder) loop(ready chan error) {
 		}
 		close(r.queue)
 		<-writerDone
-		if err := r.Store.Finish(r.endMs); err != nil && r.err == nil {
+		if err := r.store.Finish(r.endMs); err != nil && r.err == nil {
 			r.err = err
 		}
 		r.ended.Store(true)
@@ -182,7 +182,7 @@ func (r *recorder) stop() (*gifs.Frames, error) {
 	select {
 	case <-r.done:
 	case <-time.After(15 * time.Second):
-		return r.Store, errors.New("a captura não respondeu")
+		return r.store, errors.New("a captura não respondeu")
 	}
-	return r.Store, r.err
+	return r.store, r.err
 }
