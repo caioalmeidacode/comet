@@ -47,7 +47,7 @@ build.bat
 sh build.sh
 ```
 
-Output: `dist/Cyclicus.exe`. Windows resources (icon, version info, manifest with per-monitor DPI awareness) live in `rsrc_windows_amd64.syso`; regenerate with:
+Output: `dist/Cyclicus.exe`. Windows resources (icon, version info, manifest with per-monitor DPI awareness) live in `cmd/cyclicus/rsrc_windows_amd64.syso`; regenerate with:
 
 ```
 go run tools/winres/main.go
@@ -74,11 +74,13 @@ go run tools/winres/main.go
 
 | Path | Purpose |
 | --- | --- |
-| `main.go`, `api.go`, `events.go`, `store.go`, `library.go`, `app.go` | Server, API, settings, library and jobs |
-| `palette.go`, `encode.go`, `gifwriter.go`, `resize.go` | GIF encoder |
-| `framestore.go`, `gifsource.go`, `optimize.go` | Frame sources and size search |
-| `*_windows.go` | Picker, capture session, recorder, tray, hotkey and shell integration |
-| `platform_other.go` | Stubs for tests on other systems |
+| `cmd/cyclicus/` | Entry point: flags, wiring, window lifetime; Windows resources (`rsrc_windows_amd64.syso`) |
+| `internal/app/` | Name and version |
+| `internal/api/` | HTTP routes |
+| `internal/events/` | Event stream hub |
+| `internal/gifs/` | GIF encoder (palette, writer, resize), frame sources and the size search |
+| `internal/studio/` | Settings, library and jobs; on Windows the picker, capture session, recorder, tray, hotkey and shell integration (`*_windows.go`), with stubs for other systems (`platform_other.go`) |
+| `internal/server/` | Local listener, request decoding and JSON responses |
 | `web/` | Embedded interface |
 | `assets/` | Icon sources |
 | `tools/winres/` | Windows resource generator |

@@ -1,4 +1,4 @@
-package main
+package gifs
 
 import (
 	"bytes"
@@ -59,7 +59,7 @@ func decodeComposite(t *testing.T, data []byte) ([]*image.RGBA, []int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src := &gifSource{g: g, w: g.Config.Width, h: g.Config.Height}
+	src := &source{g: g, w: g.Config.Width, h: g.Config.Height}
 	for _, d := range g.Delay {
 		src.delays = append(src.delays, d*10)
 	}
@@ -87,7 +87,7 @@ func psnr(a, b *image.RGBA) float64 {
 func TestFlatContentIsLossless(t *testing.T) {
 	src := synthetic(20, 200, 100, false)
 	var buf bytes.Buffer
-	res, err := encodeGIF(src, &buf, EncodeOptions{Colors: 255, Dither: 0.8})
+	res, err := Encode(src, &buf, EncodeOptions{Colors: 255, Dither: 0.8})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestFlatContentIsLossless(t *testing.T) {
 func TestGradientQualityAndStability(t *testing.T) {
 	src := synthetic(12, 240, 120, true)
 	var buf bytes.Buffer
-	res, err := encodeGIF(src, &buf, EncodeOptions{Colors: 255, Dither: 0.8})
+	res, err := Encode(src, &buf, EncodeOptions{Colors: 255, Dither: 0.8})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestGradientQualityAndStability(t *testing.T) {
 		t.Fatal("static area changed between frames")
 	}
 	var pal bytes.Buffer
-	if _, err := encodeGIF(src, &pal, EncodeOptions{Colors: 32, Dither: 0, Width: 120}); err != nil {
+	if _, err := Encode(src, &pal, EncodeOptions{Colors: 32, Dither: 0, Width: 120}); err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("gradient: %.1f dB worst, %d bytes; 32 colors half size: %d bytes", worst, res.Bytes, pal.Len())
@@ -143,7 +143,7 @@ func TestGradientQualityAndStability(t *testing.T) {
 
 func TestFrameStoreRoundTrip(t *testing.T) {
 	src := synthetic(6, 64, 80, true)
-	fs, err := newFrameStore(t.TempDir()+"/f.bin", 64, 80)
+	fs, err := NewFrames(t.TempDir()+"/f.bin", 64, 80)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,9 +152,9 @@ func TestFrameStoreRoundTrip(t *testing.T) {
 		for p := 0; p < len(f.Pix); p += 4 {
 			bgra[p], bgra[p+1], bgra[p+2], bgra[p+3] = f.Pix[p+2], f.Pix[p+1], f.Pix[p], 0
 		}
-		fs.add(bgra, i*40)
+		fs.Add(bgra, i*40)
 	}
-	fs.finish(8 * 40)
+	fs.Finish(8 * 40)
 	if fs.Count() != 6 {
 		t.Fatalf("expected duplicate frames dropped, got %d", fs.Count())
 	}
@@ -177,7 +177,7 @@ func TestFrameStoreRoundTrip(t *testing.T) {
 func TestOptimizeFitsLimits(t *testing.T) {
 	src := synthetic(60, 900, 500, true)
 	dst := t.TempDir() + "/out.gif"
-	res, err := optimize(src, dst, OptimizeOptions{MaxBytes: 400_000, MaxPx: 850, Dither: 0.6})
+	res, err := Optimize(src, dst, OptimizeOptions{MaxBytes: 400_000, MaxPx: 850, Dither: 0.6})
 	if err != nil {
 		t.Fatal(err)
 	}

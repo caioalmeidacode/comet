@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package studio
 
 import (
 	"errors"
@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	hotkeyLabel  = "Ctrl+Shift+G"
+	HotkeyLabel  = "Ctrl+Shift+G"
 	hotkeyID     = 1
 	menuCapture  = 1
 	menuOpen     = 2
@@ -56,7 +56,7 @@ func guard(where string) {
 	}
 }
 
-func runPlatform(open, quit func()) {
+func RunPlatform(open, quit func()) {
 	openUI, quitApp = open, quit
 	runtime.LockOSThread()
 	procSetProcessDpiAwarenessCtx.Call(^uintptr(3))
@@ -65,11 +65,11 @@ func runPlatform(open, quit func()) {
 	registerSessionClasses()
 	mainHwnd, _, _ = procCreateWindowExW.Call(0, ptrOf(utf16Ptr("CyclicusMain")), ptrOf(utf16Ptr("Cyclicus")), 0, 0, 0, 0, 0, 0, 0, moduleHandle(), 0)
 	if mainHwnd == 0 {
-		fatal("Não foi possível iniciar a interface nativa do Cyclicus.")
+		Fatal("Não foi possível iniciar a interface nativa do Cyclicus.")
 	}
 	taskbarMsg, _, _ = procRegisterWindowMessageW.Call(ptrOf(utf16Ptr("TaskbarCreated")))
 	if r, _, _ := procRegisterHotKey.Call(mainHwnd, hotkeyID, modControl|modShift|modNoRepeat, vkG); r == 0 {
-		notify("Atalho indisponível", hotkeyLabel+" já está em uso por outro programa. Use o botão Nova gravação.")
+		notify("Atalho indisponível", HotkeyLabel+" já está em uso por outro programa. Use o botão Nova gravação.")
 	}
 	addTray()
 	lastPong.Store(time.Now().UnixNano())
@@ -149,7 +149,7 @@ func hotkeyPressed() {
 
 var errCaptureBusy = errors.New("Já existe uma gravação em andamento.")
 
-func startCapture(fromUI bool) error {
+func StartCapture(fromUI bool) error {
 	res := make(chan error, 1)
 	onUI(func() { res <- beginCapture(fromUI) })
 	select {
@@ -164,12 +164,12 @@ func beginCapture(fromUI bool) error {
 	if sessionActive() || pickerActive() {
 		return errCaptureBusy
 	}
-	delay := time.Duration(app.store.Get().Delay) * time.Second
+	delay := time.Duration(Default.Store.Get().Delay) * time.Second
 	minimized := false
 	if fromUI {
 		minimized = minimizeAppWindows()
 	}
-	app.setCapture(CaptureState{Phase: "picking"})
+	Default.setCapture(CaptureState{Phase: "picking"})
 	go func() {
 		time.Sleep(max(delay, 280*time.Millisecond))
 		onUI(func() { openPicker(minimized) })
@@ -192,7 +192,7 @@ func addTray() {
 	d := trayData()
 	d.uFlags = nifMessage | nifIcon | nifTip
 	d.hIcon = appIcon(metric(smCxSmIcon), metric(smCySmIcon))
-	copyUTF16(d.szTip[:], "Cyclicus — "+hotkeyLabel+" grava um GIF")
+	copyUTF16(d.szTip[:], "Cyclicus — "+HotkeyLabel+" grava um GIF")
 	if r, _, _ := procShellNotifyIconW.Call(nimAdd, ptrOf(&d)); r != 0 {
 		trayAdded = true
 	}
@@ -234,7 +234,7 @@ func trayMenu(hwnd uintptr) {
 	if busy {
 		procAppendMenuW.Call(m, mfString, menuCancel, ptrOf(utf16Ptr("Cancelar gravação")))
 	} else {
-		procAppendMenuW.Call(m, mfString, menuCapture, ptrOf(utf16Ptr("Nova gravação\t"+hotkeyLabel)))
+		procAppendMenuW.Call(m, mfString, menuCapture, ptrOf(utf16Ptr("Nova gravação\t"+HotkeyLabel)))
 	}
 	procAppendMenuW.Call(m, mfString, menuOpen, ptrOf(utf16Ptr("Abrir Cyclicus")))
 	procAppendMenuW.Call(m, mfString, menuFolder, ptrOf(utf16Ptr("Abrir pasta dos GIFs")))
@@ -252,9 +252,9 @@ func trayMenu(hwnd uintptr) {
 	case menuOpen:
 		go openUI()
 	case menuFolder:
-		dir := app.store.Get().OutputDir
+		dir := Default.Store.Get().OutputDir
 		os.MkdirAll(dir, 0o755)
-		openFolder(dir)
+		OpenFolder(dir)
 	case menuQuit:
 		closeSession()
 		removeTray()

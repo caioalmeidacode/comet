@@ -1,4 +1,4 @@
-package main
+package studio
 
 import (
 	"fmt"
@@ -10,6 +10,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"cyclicus/internal/events"
+	"cyclicus/internal/gifs"
 )
 
 type CaptureState struct {
@@ -22,40 +25,40 @@ type CaptureState struct {
 }
 
 type Job struct {
-	ID       string          `json:"id"`
-	Source   string          `json:"source"`
-	Stage    string          `json:"stage"`
-	Progress float64         `json:"progress"`
-	Done     bool            `json:"done"`
-	Error    string          `json:"error,omitempty"`
-	Item     *Item           `json:"item,omitempty"`
-	Result   *OptimizeResult `json:"result,omitempty"`
+	ID       string               `json:"id"`
+	Source   string               `json:"source"`
+	Stage    string               `json:"stage"`
+	Progress float64              `json:"progress"`
+	Done     bool                 `json:"done"`
+	Error    string               `json:"error,omitempty"`
+	Item     *Item                `json:"item,omitempty"`
+	Result   *gifs.OptimizeResult `json:"result,omitempty"`
 	stop     *atomic.Bool
 	emitted  time.Time
 }
 
 type App struct {
 	root    string
-	store   *Store
-	lib     *Library
+	Store   *Store
+	Lib     *Library
 	mu      sync.Mutex
 	capture CaptureState
 	jobs    map[string]*Job
 }
 
-var app *App
+var Default *App
 
-func newApp(root string) *App {
-	return &App{root: root, store: openStore(root), lib: openLibrary(root), capture: CaptureState{Phase: "idle"}, jobs: map[string]*Job{}}
+func NewApp(root string) *App {
+	return &App{root: root, Store: openStore(root), Lib: openLibrary(root), capture: CaptureState{Phase: "idle"}, jobs: map[string]*Job{}}
 }
 
-func (a *App) tempDir() string {
+func (a *App) TempDir() string {
 	d := filepath.Join(a.root, "temp")
 	os.MkdirAll(d, 0o755)
 	return d
 }
 
-func (a *App) clearTemp() {
+func (a *App) ClearTemp() {
 	os.RemoveAll(filepath.Join(a.root, "temp"))
 }
 
@@ -69,11 +72,11 @@ func (a *App) setCapture(c CaptureState) {
 	a.mu.Lock()
 	a.capture = c
 	a.mu.Unlock()
-	hub.Emit("capture", c)
+	events.Default.Emit("capture", c)
 }
 
-func (a *App) changed() {
-	hub.Emit("library", a.lib.List())
+func (a *App) Changed() {
+	events.Default.Emit("library", a.Lib.List())
 }
 
 func timestampName(prefix, ext string) string {
@@ -92,8 +95,8 @@ func uniquePath(dir, name string) string {
 	}
 }
 
-func (a *App) saveRecording(fs *frameStore, progress func(float64)) (Item, error) {
-	s := a.store.Get()
+func (a *App) saveRecording(fs *gifs.Frames, progress func(float64)) (Item, error) {
+	s := a.Store.Get()
 	if err := os.MkdirAll(s.OutputDir, 0o755); err != nil {
 		return Item{}, err
 	}
@@ -104,7 +107,7 @@ func (a *App) saveRecording(fs *frameStore, progress func(float64)) (Item, error
 	if err != nil {
 		return Item{}, err
 	}
-	res, err := encodeGIF(fs, f, EncodeOptions{Width: max(1, w*s.Scale/100), Colors: 255, Dither: s.Dither, Progress: progress})
+	res, err := gifs.Encode(fs, f, gifs.EncodeOptions{Width: max(1, w*s.Scale/100), Colors: 255, Dither: s.Dither, Progress: progress})
 	f.Close()
 	if err == nil {
 		err = os.Rename(tmp, path)
@@ -113,15 +116,15 @@ func (a *App) saveRecording(fs *frameStore, progress func(float64)) (Item, error
 		os.Remove(tmp)
 		return Item{}, err
 	}
-	it := Item{ID: randomID(), Kind: "capture", Name: filepath.Base(path), Path: path, Width: res.Width, Height: res.Height,
+	it := Item{ID: RandomID(), Kind: "capture", Name: filepath.Base(path), Path: path, Width: res.Width, Height: res.Height,
 		Frames: res.Frames, Duration: res.Duration, Bytes: res.Bytes, Colors: res.Colors, Created: time.Now().Unix()}
-	a.lib.Add(it)
-	a.changed()
+	a.Lib.Add(it)
+	a.Changed()
 	return it, nil
 }
 
 func (a *App) savePNG(img *image.RGBA) (Item, error) {
-	s := a.store.Get()
+	s := a.Store.Get()
 	if err := os.MkdirAll(s.OutputDir, 0o755); err != nil {
 		return Item{}, err
 	}
@@ -137,12 +140,12 @@ func (a *App) savePNG(img *image.RGBA) (Item, error) {
 		return Item{}, err
 	}
 	st, _ := os.Stat(path)
-	it := Item{ID: randomID(), Kind: "png", Name: filepath.Base(path), Path: path, Width: img.Rect.Dx(), Height: img.Rect.Dy(), Frames: 1, Created: time.Now().Unix()}
+	it := Item{ID: RandomID(), Kind: "png", Name: filepath.Base(path), Path: path, Width: img.Rect.Dx(), Height: img.Rect.Dy(), Frames: 1, Created: time.Now().Unix()}
 	if st != nil {
 		it.Bytes = st.Size()
 	}
-	a.lib.Add(it)
-	a.changed()
+	a.Lib.Add(it)
+	a.Changed()
 	return it, nil
 }
 
@@ -165,15 +168,15 @@ func (a *App) emitJob(j *Job, force bool) {
 	j.emitted = time.Now()
 	snap := *j
 	a.mu.Unlock()
-	hub.Emit("job", &snap)
+	events.Default.Emit("job", &snap)
 }
 
-func (a *App) optimize(srcPath, sourceID string, o OptimizeOptions) (*Job, error) {
-	src, err := openGIF(srcPath)
+func (a *App) Optimize(srcPath, sourceID string, o gifs.OptimizeOptions) (*Job, error) {
+	src, err := gifs.Open(srcPath)
 	if err != nil {
 		return nil, fmt.Errorf("não foi possível ler o GIF: %w", err)
 	}
-	j := &Job{ID: randomID(), Source: sourceID, Stage: "load", stop: &atomic.Bool{}}
+	j := &Job{ID: RandomID(), Source: sourceID, Stage: "load", stop: &atomic.Bool{}}
 	a.mu.Lock()
 	a.jobs[j.ID] = j
 	a.mu.Unlock()
@@ -185,10 +188,10 @@ func (a *App) optimize(srcPath, sourceID string, o OptimizeOptions) (*Job, error
 			a.emitJob(j, false)
 		}
 		o.Stop = j.stop.Load
-		dir := a.store.Get().OutputDir
-		id := randomID()
+		dir := a.Store.Get().OutputDir
+		id := RandomID()
 		dst := filepath.Join(dir, id+".gif")
-		res, err := optimize(src, dst, o)
+		res, err := gifs.Optimize(src, dst, o)
 		a.mu.Lock()
 		j.Done = true
 		if err != nil {
@@ -200,8 +203,8 @@ func (a *App) optimize(srcPath, sourceID string, o OptimizeOptions) (*Job, error
 		}
 		a.mu.Unlock()
 		if j.Item != nil {
-			a.lib.Add(*j.Item)
-			a.changed()
+			a.Lib.Add(*j.Item)
+			a.Changed()
 		}
 		a.emitJob(j, true)
 		time.AfterFunc(10*time.Minute, func() {
@@ -213,7 +216,7 @@ func (a *App) optimize(srcPath, sourceID string, o OptimizeOptions) (*Job, error
 	return j, nil
 }
 
-func (a *App) cancelJob(id string) {
+func (a *App) CancelJob(id string) {
 	a.mu.Lock()
 	j := a.jobs[id]
 	a.mu.Unlock()

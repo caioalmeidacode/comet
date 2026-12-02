@@ -1,4 +1,4 @@
-package main
+package api
 
 import (
 	"encoding/json"
@@ -8,9 +8,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
+
+	"cyclicus/internal/app"
+	"cyclicus/internal/events"
+	"cyclicus/internal/gifs"
+	"cyclicus/internal/server"
+	"cyclicus/internal/studio"
 )
 
 type Upload struct {
@@ -30,16 +35,16 @@ var uploads = struct {
 }{m: map[string]Upload{}}
 
 type StateView struct {
-	Version  string       `json:"version"`
-	Settings Settings     `json:"settings"`
-	Library  []Item       `json:"library"`
-	Capture  CaptureState `json:"capture"`
-	Jobs     []*Job       `json:"jobs"`
-	Hotkey   string       `json:"hotkey"`
+	Version  string              `json:"version"`
+	Settings studio.Settings     `json:"settings"`
+	Library  []studio.Item       `json:"library"`
+	Capture  studio.CaptureState `json:"capture"`
+	Jobs     []*studio.Job       `json:"jobs"`
+	Hotkey   string              `json:"hotkey"`
 }
 
 func inspect(path string) (Upload, error) {
-	src, err := openGIF(path)
+	src, err := gifs.Open(path)
 	if err != nil {
 		return Upload{}, err
 	}
@@ -54,69 +59,69 @@ func inspect(path string) (Upload, error) {
 	return u, nil
 }
 
-func registerAPI(mux *http.ServeMux, token string) {
+func Register(mux *http.ServeMux, token string) {
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if r.Header.Get("X-Cyclicus") != token && r.URL.Query().Get("t") != token {
-				httpErr(w, 403, "não autorizado")
+				server.WriteError(w, 403, "não autorizado")
 				return
 			}
 			h(w, r)
 		}
 	}
 	state := func() StateView {
-		return StateView{Version: appVersion, Settings: app.store.Get(), Library: app.lib.List(), Capture: app.Capture(), Jobs: app.Jobs(), Hotkey: hotkeyLabel}
+		return StateView{Version: app.Version, Settings: studio.Default.Store.Get(), Library: studio.Default.Lib.List(), Capture: studio.Default.Capture(), Jobs: studio.Default.Jobs(), Hotkey: studio.HotkeyLabel}
 	}
-	item := func(w http.ResponseWriter, r *http.Request) (Item, bool) {
-		it, ok := app.lib.Get(r.PathValue("id"))
+	item := func(w http.ResponseWriter, r *http.Request) (studio.Item, bool) {
+		it, ok := studio.Default.Lib.Get(r.PathValue("id"))
 		if !ok {
-			httpErr(w, 404, "Arquivo não encontrado.")
+			server.WriteError(w, 404, "Arquivo não encontrado.")
 		}
 		return it, ok
 	}
 
 	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) {
-		writeOK(w, map[string]string{"app": "cyclicus", "version": appVersion})
+		server.WriteJSON(w, map[string]string{"app": "cyclicus", "version": app.Version})
 	})
 
-	mux.HandleFunc("GET /api/state", auth(func(w http.ResponseWriter, r *http.Request) { writeOK(w, state()) }))
+	mux.HandleFunc("GET /api/state", auth(func(w http.ResponseWriter, r *http.Request) { server.WriteJSON(w, state()) }))
 
 	mux.HandleFunc("POST /api/settings", auth(func(w http.ResponseWriter, r *http.Request) {
-		s := app.store.Get()
-		if !readBody(w, r, &s) {
+		s := studio.Default.Store.Get()
+		if !server.ReadBody(w, r, &s) {
 			return
 		}
-		app.store.Set(s)
-		writeOK(w, state())
+		studio.Default.Store.Set(s)
+		server.WriteJSON(w, state())
 	}))
 
 	mux.HandleFunc("POST /api/folder/choose", auth(func(w http.ResponseWriter, r *http.Request) {
-		s := app.store.Get()
-		if dir, ok := chooseFolder(s.OutputDir); ok {
+		s := studio.Default.Store.Get()
+		if dir, ok := studio.ChooseFolder(s.OutputDir); ok {
 			s.OutputDir = dir
-			app.store.Set(s)
+			studio.Default.Store.Set(s)
 		}
-		writeOK(w, state())
+		server.WriteJSON(w, state())
 	}))
 
 	mux.HandleFunc("POST /api/folder/open", auth(func(w http.ResponseWriter, r *http.Request) {
-		dir := app.store.Get().OutputDir
+		dir := studio.Default.Store.Get().OutputDir
 		os.MkdirAll(dir, 0o755)
-		openFolder(dir)
-		writeOK(w, map[string]bool{"ok": true})
+		studio.OpenFolder(dir)
+		server.WriteJSON(w, map[string]bool{"ok": true})
 	}))
 
 	mux.HandleFunc("POST /api/capture", auth(func(w http.ResponseWriter, r *http.Request) {
-		if err := startCapture(true); err != nil {
-			httpErr(w, 409, err.Error())
+		if err := studio.StartCapture(true); err != nil {
+			server.WriteError(w, 409, err.Error())
 			return
 		}
-		writeOK(w, map[string]bool{"ok": true})
+		server.WriteJSON(w, map[string]bool{"ok": true})
 	}))
 
 	mux.HandleFunc("GET /media/{id}", auth(func(w http.ResponseWriter, r *http.Request) {
 		path := ""
-		if it, ok := app.lib.Get(r.PathValue("id")); ok {
+		if it, ok := studio.Default.Lib.Get(r.PathValue("id")); ok {
 			path = it.Path
 		} else {
 			uploads.Lock()
@@ -133,27 +138,27 @@ func registerAPI(mux *http.ServeMux, token string) {
 
 	mux.HandleFunc("POST /api/items/{id}/reveal", auth(func(w http.ResponseWriter, r *http.Request) {
 		if it, ok := item(w, r); ok {
-			revealFile(it.Path)
-			writeOK(w, map[string]bool{"ok": true})
+			studio.RevealFile(it.Path)
+			server.WriteJSON(w, map[string]bool{"ok": true})
 		}
 	}))
 
 	mux.HandleFunc("POST /api/items/{id}/copy", auth(func(w http.ResponseWriter, r *http.Request) {
 		if it, ok := item(w, r); ok {
-			if err := copyFileToClipboard(it.Path); err != nil {
-				httpErr(w, 500, "Não foi possível copiar: "+err.Error())
+			if err := studio.CopyFileToClipboard(it.Path); err != nil {
+				server.WriteError(w, 500, "Não foi possível copiar: "+err.Error())
 				return
 			}
-			writeOK(w, map[string]bool{"ok": true})
+			server.WriteJSON(w, map[string]bool{"ok": true})
 		}
 	}))
 
 	mux.HandleFunc("DELETE /api/items/{id}", auth(func(w http.ResponseWriter, r *http.Request) {
-		if it, ok := app.lib.Remove(r.PathValue("id")); ok {
+		if it, ok := studio.Default.Lib.Remove(r.PathValue("id")); ok {
 			os.Remove(it.Path)
 		}
-		app.changed()
-		writeOK(w, state())
+		studio.Default.Changed()
+		server.WriteJSON(w, state())
 	}))
 
 	mux.HandleFunc("GET /api/items/{id}/inspect", auth(func(w http.ResponseWriter, r *http.Request) {
@@ -163,27 +168,27 @@ func registerAPI(mux *http.ServeMux, token string) {
 		}
 		u, err := inspect(it.Path)
 		if err != nil {
-			httpErr(w, 400, "GIF ilegível: "+err.Error())
+			server.WriteError(w, 400, "GIF ilegível: "+err.Error())
 			return
 		}
 		u.Token, u.Name = it.ID, it.Name
-		writeOK(w, u)
+		server.WriteJSON(w, u)
 	}))
 
 	mux.HandleFunc("POST /api/upload", auth(func(w http.ResponseWriter, r *http.Request) {
 		name := filepath.Base(r.Header.Get("X-Name"))
-		tok := randomID()
-		path := filepath.Join(app.tempDir(), "upload-"+tok+".gif")
+		tok := studio.RandomID()
+		path := filepath.Join(studio.Default.TempDir(), "upload-"+tok+".gif")
 		f, err := os.Create(path)
 		if err != nil {
-			httpErr(w, 500, err.Error())
+			server.WriteError(w, 500, err.Error())
 			return
 		}
 		_, err = io.Copy(f, http.MaxBytesReader(w, r.Body, 1<<30))
 		f.Close()
 		if err != nil {
 			os.Remove(path)
-			httpErr(w, 400, "Falha ao receber o arquivo.")
+			server.WriteError(w, 400, "Falha ao receber o arquivo.")
 			return
 		}
 		if cf, err := os.Open(path); err == nil {
@@ -191,33 +196,33 @@ func registerAPI(mux *http.ServeMux, token string) {
 			cf.Close()
 			if derr != nil {
 				os.Remove(path)
-				httpErr(w, 400, "Esse arquivo não é um GIF.")
+				server.WriteError(w, 400, "Esse arquivo não é um GIF.")
 				return
 			}
 		}
 		u, err := inspect(path)
 		if err != nil {
 			os.Remove(path)
-			httpErr(w, 400, "GIF ilegível: "+err.Error())
+			server.WriteError(w, 400, "GIF ilegível: "+err.Error())
 			return
 		}
 		u.Token, u.Name = tok, name
 		uploads.Lock()
 		uploads.m[tok] = u
 		uploads.Unlock()
-		writeOK(w, u)
+		server.WriteJSON(w, u)
 	}))
 
 	mux.HandleFunc("POST /api/optimize", auth(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			Source  string          `json:"source"`
-			Options OptimizeOptions `json:"options"`
+			Source  string               `json:"source"`
+			Options gifs.OptimizeOptions `json:"options"`
 		}
-		if !readBody(w, r, &req) {
+		if !server.ReadBody(w, r, &req) {
 			return
 		}
 		path := ""
-		if it, ok := app.lib.Get(req.Source); ok {
+		if it, ok := studio.Default.Lib.Get(req.Source); ok {
 			path = it.Path
 		} else {
 			uploads.Lock()
@@ -225,33 +230,33 @@ func registerAPI(mux *http.ServeMux, token string) {
 			uploads.Unlock()
 		}
 		if path == "" {
-			httpErr(w, 404, "Escolha um GIF primeiro.")
+			server.WriteError(w, 404, "Escolha um GIF primeiro.")
 			return
 		}
-		j, err := app.optimize(path, req.Source, req.Options)
+		j, err := studio.Default.Optimize(path, req.Source, req.Options)
 		if err != nil {
-			httpErr(w, 400, err.Error())
+			server.WriteError(w, 400, err.Error())
 			return
 		}
-		writeOK(w, j)
+		server.WriteJSON(w, j)
 	}))
 
 	mux.HandleFunc("POST /api/jobs/{id}/cancel", auth(func(w http.ResponseWriter, r *http.Request) {
-		app.cancelJob(r.PathValue("id"))
-		writeOK(w, map[string]bool{"ok": true})
+		studio.Default.CancelJob(r.PathValue("id"))
+		server.WriteJSON(w, map[string]bool{"ok": true})
 	}))
 
 	mux.HandleFunc("GET /api/events", auth(func(w http.ResponseWriter, r *http.Request) {
 		fl, ok := w.(http.Flusher)
 		if !ok {
-			httpErr(w, 500, "stream indisponível")
+			server.WriteError(w, 500, "stream indisponível")
 			return
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.Header().Set("Cache-Control", "no-cache")
-		ch := hub.Subscribe()
-		defer hub.Unsubscribe(ch)
-		b, _ := json.Marshal(Event{Type: "state", Data: state()})
+		ch := events.Default.Subscribe()
+		defer events.Default.Unsubscribe(ch)
+		b, _ := json.Marshal(events.Event{Type: "state", Data: state()})
 		fmt.Fprintf(w, "data: %s\n\n", b)
 		fl.Flush()
 		keep := time.NewTicker(15 * time.Second)
@@ -269,23 +274,4 @@ func registerAPI(mux *http.ServeMux, token string) {
 			}
 		}
 	}))
-}
-
-func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(v); err != nil {
-		httpErr(w, 400, "requisição inválida")
-		return false
-	}
-	return true
-}
-
-func writeOK(w http.ResponseWriter, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(v)
-}
-
-func httpErr(w http.ResponseWriter, code int, msg string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(map[string]string{"error": strings.TrimSpace(msg)})
 }

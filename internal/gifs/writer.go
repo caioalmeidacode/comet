@@ -1,4 +1,4 @@
-package main
+package gifs
 
 import (
 	"bufio"
@@ -7,7 +7,7 @@ import (
 	"io"
 )
 
-type gifWriter struct {
+type writer struct {
 	w           *bufio.Writer
 	width       int
 	height      int
@@ -57,8 +57,8 @@ func tableBits(n int) int {
 	return bits
 }
 
-func newGIFWriter(w io.Writer, width, height int, pal []rgb) *gifWriter {
-	g := &gifWriter{w: bufio.NewWriterSize(w, 1<<16), width: width, height: height, transparent: len(pal)}
+func newWriter(w io.Writer, width, height int, pal []rgb) *writer {
+	g := &writer{w: bufio.NewWriterSize(w, 1<<16), width: width, height: height, transparent: len(pal)}
 	g.bits = tableBits(len(pal) + 1)
 	g.w.WriteString("GIF89a")
 	g.u16(width)
@@ -79,13 +79,13 @@ func newGIFWriter(w io.Writer, width, height int, pal []rgb) *gifWriter {
 	return g
 }
 
-func (g *gifWriter) u16(v int) {
+func (g *writer) u16(v int) {
 	var b [2]byte
 	binary.LittleEndian.PutUint16(b[:], uint16(v))
 	g.w.Write(b[:])
 }
 
-func (g *gifWriter) frame(x, y, w, h int, idx []byte, centis int) error {
+func (g *writer) frame(x, y, w, h int, idx []byte, centis int) error {
 	if g.err != nil {
 		return g.err
 	}
@@ -114,7 +114,7 @@ func (g *gifWriter) frame(x, y, w, h int, idx []byte, centis int) error {
 	return g.err
 }
 
-func (g *gifWriter) close() error {
+func (g *writer) close() error {
 	if g.err != nil {
 		return g.err
 	}

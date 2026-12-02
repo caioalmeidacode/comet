@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package studio
 
 import (
 	"fmt"
@@ -69,7 +69,7 @@ func openSession(region rect, minimized bool) {
 	procShowWindow.Call(s.bar, swShow)
 	procSetForegroundWindow.Call(s.bar)
 	procSetTimer.Call(s.bar, 1, 250, 0)
-	app.setCapture(CaptureState{Phase: "ready", Width: int(region.w()), Height: int(region.h())})
+	Default.setCapture(CaptureState{Phase: "ready", Width: int(region.w()), Height: int(region.h())})
 }
 
 func (s *captureSession) px(v float64) int32 { return int32(v * dpiScale()) }
@@ -201,14 +201,14 @@ func (s *captureSession) setPhase(p string) {
 	if s.rec != nil {
 		st.Elapsed, st.Frames = s.rec.elapsed(), s.rec.frames()
 	}
-	app.setCapture(st)
+	Default.setCapture(st)
 }
 
 func (s *captureSession) toggleRecord() {
 	switch s.phase {
 	case "ready":
-		cfg := app.store.Get()
-		path := filepath.Join(app.tempDir(), "rec-"+randomID()+".bin")
+		cfg := Default.Store.Get()
+		path := filepath.Join(Default.TempDir(), "rec-"+RandomID()+".bin")
 		rec, err := startRecorder(s.region, path, cfg.FPS, cfg.MaxSeconds*1000, cfg.Cursor)
 		if err != nil {
 			notify("Não foi possível gravar", err.Error())
@@ -228,30 +228,30 @@ func (s *captureSession) finish() {
 	s.status = "Finalizando…"
 	s.layout()
 	go func() {
-		store, err := rec.stop()
-		if err == nil && store.Count() < 2 {
+		Store, err := rec.stop()
+		if err == nil && Store.Count() < 2 {
 			err = fmt.Errorf("gravação curta demais")
 		}
 		if err != nil {
-			store.remove()
+			Store.Remove()
 			onUI(func() {
 				notify("Gravação descartada", err.Error())
 				closeSession()
 			})
 			return
 		}
-		it, err := app.saveRecording(store, func(v float64) {
+		it, err := Default.saveRecording(Store, func(v float64) {
 			onUI(func() {
 				if active == s {
 					s.status = fmt.Sprintf("Gerando GIF  %d%%", int(v*100))
 					s.layout()
-					st := app.Capture()
+					st := Default.Capture()
 					st.Progress = v
-					app.setCapture(st)
+					Default.setCapture(st)
 				}
 			})
 		})
-		store.remove()
+		Store.Remove()
 		onUI(func() {
 			if err != nil {
 				notify("Falha ao gerar o GIF", err.Error())
@@ -299,7 +299,7 @@ func (s *captureSession) savePNG() {
 		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = src[i+2], src[i+1], src[i], 255
 	}
 	c.free()
-	it, err := app.savePNG(img)
+	it, err := Default.savePNG(img)
 	if err != nil {
 		notify("Falha ao salvar o PNG", err.Error())
 	} else {
@@ -320,7 +320,7 @@ func (s *captureSession) click(id string) {
 		minimized := s.minimized
 		s.minimized = false
 		closeSession()
-		app.setCapture(CaptureState{Phase: "picking"})
+		Default.setCapture(CaptureState{Phase: "picking"})
 		time.AfterFunc(150*time.Millisecond, func() { onUI(func() { openPicker(minimized) }) })
 	case "close":
 		closeSession()
@@ -335,8 +335,8 @@ func closeSession() {
 	active = nil
 	if s.rec != nil && s.phase != "encoding" {
 		go func() {
-			if store, _ := s.rec.stop(); store != nil {
-				store.remove()
+			if Store, _ := s.rec.stop(); Store != nil {
+				Store.Remove()
 			}
 		}()
 	}
@@ -346,7 +346,7 @@ func closeSession() {
 	if s.minimized {
 		restoreAppWindows()
 	}
-	app.setCapture(CaptureState{Phase: "idle"})
+	Default.setCapture(CaptureState{Phase: "idle"})
 }
 
 func (s *captureSession) tick() {
@@ -360,7 +360,7 @@ func (s *captureSession) tick() {
 	s.pulse = !s.pulse
 	s.layout()
 	procInvalidateRect.Call(s.border, 0, 0)
-	app.setCapture(CaptureState{Phase: s.phase, Elapsed: s.rec.elapsed(), Frames: s.rec.frames(), Width: int(s.region.w()), Height: int(s.region.h())})
+	Default.setCapture(CaptureState{Phase: s.phase, Elapsed: s.rec.elapsed(), Frames: s.rec.frames(), Width: int(s.region.w()), Height: int(s.region.h())})
 }
 
 func borderWndProc(hwnd, msg, wParam, lParam uintptr) uintptr {

@@ -1,4 +1,4 @@
-package main
+package gifs
 
 import (
 	"image"
@@ -7,13 +7,13 @@ import (
 	"os"
 )
 
-type gifSource struct {
+type source struct {
 	g      *gif.GIF
 	w, h   int
 	delays []int
 }
 
-func openGIF(path string) (*gifSource, error) {
+func Open(path string) (*source, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -26,7 +26,7 @@ func openGIF(path string) (*gifSource, error) {
 	if len(g.Image) == 0 {
 		return nil, errEmpty
 	}
-	s := &gifSource{g: g, w: g.Config.Width, h: g.Config.Height}
+	s := &source{g: g, w: g.Config.Width, h: g.Config.Height}
 	if s.w == 0 || s.h == 0 {
 		b := g.Image[0].Bounds()
 		s.w, s.h = b.Max.X, b.Max.Y
@@ -44,13 +44,13 @@ func openGIF(path string) (*gifSource, error) {
 	return s, nil
 }
 
-func (s *gifSource) Size() (int, int) { return s.w, s.h }
+func (s *source) Size() (int, int) { return s.w, s.h }
 
-func (s *gifSource) Count() int { return len(s.g.Image) }
+func (s *source) Count() int { return len(s.g.Image) }
 
-func (s *gifSource) Delays() []int { return s.delays }
+func (s *source) Delays() []int { return s.delays }
 
-func (s *gifSource) Each(from, to int, fn func(i int, img *image.RGBA, ms int) error) error {
+func (s *source) Each(from, to int, fn func(i int, img *image.RGBA, ms int) error) error {
 	canvas := image.NewRGBA(image.Rect(0, 0, s.w, s.h))
 	fillOpaque(canvas, canvas.Rect)
 	var saved *image.RGBA

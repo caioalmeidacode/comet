@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package studio
 
 import (
 	"fmt"
@@ -98,7 +98,7 @@ func openPicker(minimized bool) {
 	p := &picker{vs: vs, minimized: minimized}
 	p.full = grabScreen(vs)
 	if p.full == nil {
-		app.setCapture(CaptureState{Phase: "idle"})
+		Default.setCapture(CaptureState{Phase: "idle"})
 		notify("Cyclicus", "Não foi possível capturar a tela.")
 		return
 	}
@@ -106,7 +106,7 @@ func openPicker(minimized bool) {
 	p.back = newCanvas(vs.w(), vs.h())
 	if p.dim == nil || p.back == nil {
 		p.free()
-		app.setCapture(CaptureState{Phase: "idle"})
+		Default.setCapture(CaptureState{Phase: "idle"})
 		notify("Cyclicus", "Memória insuficiente para a seleção.")
 		return
 	}
@@ -123,7 +123,7 @@ func openPicker(minimized bool) {
 	p.hwnd = createWindow(wsExTopmost|wsExToolWindow, "CyclicusPicker", vs.left, vs.top, vs.w(), vs.h())
 	if p.hwnd == 0 {
 		p.free()
-		app.setCapture(CaptureState{Phase: "idle"})
+		Default.setCapture(CaptureState{Phase: "idle"})
 		return
 	}
 	activePicker = p
@@ -148,7 +148,7 @@ func (p *picker) close(sel *rect) {
 	procDestroyWindow.Call(p.hwnd)
 	p.free()
 	if sel == nil {
-		app.setCapture(CaptureState{Phase: "idle"})
+		Default.setCapture(CaptureState{Phase: "idle"})
 		if p.minimized {
 			restoreAppWindows()
 		}

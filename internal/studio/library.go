@@ -1,4 +1,4 @@
-package main
+package studio
 
 import (
 	"encoding/json"
@@ -66,7 +66,7 @@ func (l *Library) Get(id string) (Item, bool) {
 func (l *Library) Add(it Item) {
 	l.mu.Lock()
 	l.items = append(l.items, it)
-	writeJSON(l.path, l.items)
+	WriteJSON(l.path, l.items)
 	l.mu.Unlock()
 }
 
@@ -76,7 +76,7 @@ func (l *Library) Remove(id string) (Item, bool) {
 	for i, it := range l.items {
 		if it.ID == id {
 			l.items = append(l.items[:i], l.items[i+1:]...)
-			writeJSON(l.path, l.items)
+			WriteJSON(l.path, l.items)
 			return it, true
 		}
 	}

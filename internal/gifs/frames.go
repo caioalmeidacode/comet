@@ -1,4 +1,4 @@
-package main
+package gifs
 
 import (
 	"bufio"
@@ -12,7 +12,7 @@ import (
 	"sync"
 )
 
-type frameStore struct {
+type Frames struct {
 	path   string
 	w, h   int
 	mu     sync.Mutex
@@ -26,16 +26,16 @@ type frameStore struct {
 	zw     *flate.Writer
 }
 
-func newFrameStore(path string, w, h int) (*frameStore, error) {
+func NewFrames(path string, w, h int) (*Frames, error) {
 	f, err := os.Create(path)
 	if err != nil {
 		return nil, err
 	}
 	zw, _ := flate.NewWriter(nil, flate.BestSpeed)
-	return &frameStore{path: path, w: w, h: h, f: f, bw: bufio.NewWriterSize(f, 1<<20), zw: zw}, nil
+	return &Frames{path: path, w: w, h: h, f: f, bw: bufio.NewWriterSize(f, 1<<20), zw: zw}, nil
 }
 
-func (s *frameStore) changedRect(bgra []byte) (int, int, int, int, bool) {
+func (s *Frames) changedRect(bgra []byte) (int, int, int, int, bool) {
 	if s.prev == nil {
 		return 0, 0, s.w, s.h, true
 	}
@@ -73,7 +73,7 @@ func (s *frameStore) changedRect(bgra []byte) (int, int, int, int, bool) {
 	return x0, y0, x1 - x0 + 1, y1 - y0 + 1, true
 }
 
-func (s *frameStore) add(bgra []byte, ts int) error {
+func (s *Frames) Add(bgra []byte, ts int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.err != nil {
@@ -111,7 +111,7 @@ func (s *frameStore) add(bgra []byte, ts int) error {
 	return nil
 }
 
-func (s *frameStore) finish(end int) error {
+func (s *Frames) Finish(end int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.end = end
@@ -126,20 +126,20 @@ func (s *frameStore) finish(end int) error {
 	return s.err
 }
 
-func (s *frameStore) remove() {
-	s.finish(s.end)
+func (s *Frames) Remove() {
+	s.Finish(s.end)
 	os.Remove(s.path)
 }
 
-func (s *frameStore) Size() (int, int) { return s.w, s.h }
+func (s *Frames) Size() (int, int) { return s.w, s.h }
 
-func (s *frameStore) Count() int {
+func (s *Frames) Count() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return len(s.stamps)
 }
 
-func (s *frameStore) Duration() int {
+func (s *Frames) Duration() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.stamps) == 0 {
@@ -148,7 +148,7 @@ func (s *frameStore) Duration() int {
 	return s.end - s.stamps[0]
 }
 
-func (s *frameStore) Delays() []int {
+func (s *Frames) Delays() []int {
 	out := make([]int, len(s.stamps))
 	for i := range out {
 		out[i] = s.delay(i)
@@ -156,7 +156,7 @@ func (s *frameStore) Delays() []int {
 	return out
 }
 
-func (s *frameStore) delay(i int) int {
+func (s *Frames) delay(i int) int {
 	if i+1 < len(s.stamps) {
 		return max(1, s.stamps[i+1]-s.stamps[i])
 	}
@@ -165,7 +165,7 @@ func (s *frameStore) delay(i int) int {
 
 var errCorrupt = errors.New("quadros da gravação corrompidos")
 
-func (s *frameStore) Each(from, to int, fn func(i int, img *image.RGBA, ms int) error) error {
+func (s *Frames) Each(from, to int, fn func(i int, img *image.RGBA, ms int) error) error {
 	f, err := os.Open(s.path)
 	if err != nil {
 		return err

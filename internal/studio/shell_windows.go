@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package studio
 
 import (
 	"encoding/binary"
@@ -45,7 +45,7 @@ func defaultOutputDir() string {
 	return filepath.Join(os.Getenv("USERPROFILE"), "Pictures", "Cyclicus")
 }
 
-func acquireSingleInstance() bool {
+func AcquireSingleInstance() bool {
 	h, _, err := procCreateMutexW.Call(0, 0, ptrOf(utf16Ptr(`Local\CyclicusApp`)))
 	if h == 0 {
 		return true
@@ -58,17 +58,17 @@ func hideConsole(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
 }
 
-func openFolder(dir string) {
+func OpenFolder(dir string) {
 	exec.Command("explorer", dir).Start()
 }
 
-func revealFile(path string) {
+func RevealFile(path string) {
 	cmd := exec.Command("explorer")
 	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `explorer /select,"` + path + `"`}
 	cmd.Start()
 }
 
-func chooseFolder(initial string) (string, bool) {
+func ChooseFolder(initial string) (string, bool) {
 	result := make(chan string, 1)
 	go func() {
 		runtime.LockOSThread()
@@ -97,7 +97,7 @@ func chooseFolder(initial string) (string, bool) {
 	return dir, dir != ""
 }
 
-func copyFileToClipboard(path string) error {
+func CopyFileToClipboard(path string) error {
 	u, _ := syscall.UTF16FromString(path)
 	data := make([]byte, 20+len(u)*2+2)
 	binary.LittleEndian.PutUint32(data[0:], 20)
@@ -224,7 +224,7 @@ func findAppBrowser() string {
 	return ""
 }
 
-func openWindow(root, url string) {
+func OpenWindow(root, url string) {
 	if focusExisting() {
 		return
 	}
@@ -265,7 +265,7 @@ func fixWindowIcons() {
 	}
 }
 
-func fatal(msg string) {
+func Fatal(msg string) {
 	procMessageBoxW.Call(0, ptrOf(utf16Ptr(msg)), ptrOf(utf16Ptr("Cyclicus")), 0x10)
 	os.Exit(1)
 }

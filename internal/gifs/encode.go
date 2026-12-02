@@ -1,4 +1,4 @@
-package main
+package gifs
 
 import (
 	"errors"
@@ -101,7 +101,7 @@ func samePixel(a, b []byte, p int) bool {
 	return a[p] == b[p] && a[p+1] == b[p+1] && a[p+2] == b[p+2]
 }
 
-func encodeGIF(src Source, w io.Writer, o EncodeOptions) (EncodeResult, error) {
+func Encode(src Source, w io.Writer, o EncodeOptions) (EncodeResult, error) {
 	o.normalize(src)
 	sw, sh := src.Size()
 	width := o.Width
@@ -160,7 +160,7 @@ func encodeGIF(src Source, w io.Writer, o EncodeOptions) (EncodeResult, error) {
 	pal := buildPalette(hist, o.Colors)
 	m := newMapper(pal)
 	cw := &countingWriter{w: w}
-	gw := newGIFWriter(cw, dw, dh, pal)
+	gw := newWriter(cw, dw, dh, pal)
 	transparent := byte(len(pal))
 
 	canvas := make([]int16, dw*dh)

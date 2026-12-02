@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package studio
 
 import (
 	"syscall"
@@ -227,6 +227,7 @@ type point struct{ x, y int32 }
 type rect struct{ left, top, right, bottom int32 }
 
 func (r rect) w() int32 { return r.right - r.left }
+
 func (r rect) h() int32 { return r.bottom - r.top }
 
 type wndClassExW struct {
@@ -346,6 +347,7 @@ func metric(i uintptr) int32 {
 func rgbColor(r, g, b uint8) uintptr { return uintptr(r) | uintptr(g)<<8 | uintptr(b)<<16 }
 
 func loword(v uintptr) int32 { return int32(int16(v & 0xFFFF)) }
+
 func hiword(v uintptr) int32 { return int32(int16((v >> 16) & 0xFFFF)) }
 
 func registerClass(name string, proc uintptr, cursor uintptr) {

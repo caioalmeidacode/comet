@@ -1,4 +1,4 @@
-package main
+package gifs
 
 import (
 	"io"
@@ -52,7 +52,7 @@ func trimRange(delays []int, startMs, endMs int) (int, int) {
 	return from, to
 }
 
-func optimize(src Source, dst string, o OptimizeOptions) (OptimizeResult, error) {
+func Optimize(src Source, dst string, o OptimizeOptions) (OptimizeResult, error) {
 	report := func(stage string, v float64) {
 		if o.Progress != nil {
 			o.Progress(stage, v)
@@ -113,7 +113,7 @@ func optimize(src Source, dst string, o OptimizeOptions) (OptimizeResult, error)
 		if err != nil {
 			return OptimizeResult{}, err
 		}
-		res, err = encodeGIF(src, f, opt)
+		res, err = Encode(src, f, opt)
 		f.Close()
 		if err != nil {
 			return OptimizeResult{}, err
@@ -168,13 +168,13 @@ func estimate(src Source, base EncodeOptions, lv level, width int) (float64, err
 	opt.Width, opt.Step, opt.Colors = width, lv.step, lv.colors
 	outCount := (base.To - base.From + lv.step - 1) / lv.step
 	if outCount <= sampleFrames {
-		res, err := encodeGIF(src, io.Discard, opt)
+		res, err := Encode(src, io.Discard, opt)
 		return float64(res.Bytes), err
 	}
 	span := sampleFrames * lv.step
 	mid := base.From + (base.To-base.From-span)/2
 	opt.From, opt.To = mid, mid+span
-	res, err := encodeGIF(src, io.Discard, opt)
+	res, err := Encode(src, io.Discard, opt)
 	if err != nil {
 		return 0, err
 	}

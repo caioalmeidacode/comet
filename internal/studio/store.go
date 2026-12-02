@@ -1,4 +1,4 @@
-package main
+package studio
 
 import (
 	"crypto/rand"
@@ -57,7 +57,7 @@ func openStore(root string) *Store {
 		json.Unmarshal(b, &st.s)
 	}
 	st.s.sanitize()
-	writeJSON(st.path, st.s)
+	WriteJSON(st.path, st.s)
 	return st
 }
 
@@ -72,11 +72,11 @@ func (st *Store) Set(s Settings) Settings {
 	st.mu.Lock()
 	st.s = s
 	st.mu.Unlock()
-	writeJSON(st.path, s)
+	WriteJSON(st.path, s)
 	return s
 }
 
-func writeJSON(path string, v any) error {
+func WriteJSON(path string, v any) error {
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
@@ -90,7 +90,7 @@ func writeJSON(path string, v any) error {
 
 const idAlphabet = "abcdefghijkmnpqrstuvwxyz23456789"
 
-func randomID() string {
+func RandomID() string {
 	b := make([]byte, 10)
 	rand.Read(b)
 	for i := range b {

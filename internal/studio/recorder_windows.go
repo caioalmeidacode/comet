@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package studio
 
 import (
 	"errors"
@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 	"unsafe"
+
+	"cyclicus/internal/gifs"
 )
 
 type shot struct {
@@ -18,7 +20,7 @@ type shot struct {
 
 type recorder struct {
 	region rect
-	store  *frameStore
+	Store  *gifs.Frames
 	fps    int
 	maxMs  int
 	cursor bool
@@ -61,17 +63,17 @@ func cursorHotspot(h uintptr) point {
 }
 
 func startRecorder(region rect, path string, fps, maxMs int, cursor bool) (*recorder, error) {
-	store, err := newFrameStore(path, int(region.w()), int(region.h()))
+	Store, err := gifs.NewFrames(path, int(region.w()), int(region.h()))
 	if err != nil {
 		return nil, err
 	}
-	r := &recorder{region: region, store: store, fps: fps, maxMs: maxMs, cursor: cursor, queue: make(chan shot, 12), done: make(chan struct{})}
+	r := &recorder{region: region, Store: Store, fps: fps, maxMs: maxMs, cursor: cursor, queue: make(chan shot, 12), done: make(chan struct{})}
 	size := int(region.w()) * int(region.h()) * 4
 	r.pool.New = func() any { return make([]byte, size) }
 	ready := make(chan error, 1)
 	go r.loop(ready)
 	if err := <-ready; err != nil {
-		store.remove()
+		Store.Remove()
 		return nil, err
 	}
 	return r, nil
@@ -84,7 +86,7 @@ func (r *recorder) loop(ready chan error) {
 	go func() {
 		defer close(writerDone)
 		for s := range r.queue {
-			if err := r.store.add(s.buf, s.ts); err != nil && r.err == nil {
+			if err := r.Store.Add(s.buf, s.ts); err != nil && r.err == nil {
 				r.err = err
 			}
 			r.pool.Put(s.buf)
@@ -96,7 +98,7 @@ func (r *recorder) loop(ready chan error) {
 		}
 		close(r.queue)
 		<-writerDone
-		if err := r.store.finish(r.endMs); err != nil && r.err == nil {
+		if err := r.Store.Finish(r.endMs); err != nil && r.err == nil {
 			r.err = err
 		}
 		r.ended.Store(true)
@@ -166,18 +168,21 @@ func (r *recorder) loop(ready chan error) {
 	r.endMs = int((time.Since(start) - pausedFor) / time.Millisecond)
 }
 
-func (r *recorder) elapsed() int     { return int(r.ms.Load()) }
-func (r *recorder) frames() int      { return int(r.count.Load()) }
-func (r *recorder) finished() bool   { return r.ended.Load() }
+func (r *recorder) elapsed() int { return int(r.ms.Load()) }
+
+func (r *recorder) frames() int { return int(r.count.Load()) }
+
+func (r *recorder) finished() bool { return r.ended.Load() }
+
 func (r *recorder) setPaused(v bool) { r.paused.Store(v) }
 
-func (r *recorder) stop() (*frameStore, error) {
+func (r *recorder) stop() (*gifs.Frames, error) {
 	r.quit.Store(true)
 	r.paused.Store(false)
 	select {
 	case <-r.done:
 	case <-time.After(15 * time.Second):
-		return r.store, errors.New("a captura não respondeu")
+		return r.Store, errors.New("a captura não respondeu")
 	}
-	return r.store, r.err
+	return r.Store, r.err
 }
