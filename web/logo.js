@@ -1,69 +1,59 @@
 const Planet = (() => {
   const items = new Set();
-  let raf = 0, last = 0;
-  const craters = [
-    [28, -28, 17, 1], [-18, 12, 17, 0.9], [42, 34, 9, 1], [-44, -36, 12, 0.8], [6, -54, 10, 0.9],
-    [-6, 46, 13, 0.8], [62, -4, 8, 0.7], [12, 18, 6, 1], [-30, 58, 8, 0.7], [20, 64, 7, 0.8],
-    [-58, 20, 9, 0.7], [34, 2, 5, 1], [-2, -18, 5, 0.9], [-24, -62, 7, 0.7], [52, -50, 7, 0.7],
-    [-40, -8, 5, 0.9], [0, 82, 10, 0.6], [16, -80, 9, 0.6], [8, 140, 14, 0.8], [-36, 120, 9, 0.8],
-    [40, 160, 11, 0.7], [-10, -130, 15, 0.8], [30, -150, 8, 0.9], [-50, 175, 10, 0.7],
-  ].map(([lat, lon, size, depth]) => ({ lat: lat * Math.PI / 180, lon: lon * Math.PI / 180, cos: Math.cos(size * 1.45 * Math.PI / 180), size: size * Math.PI / 180, depth }));
-  const L = (() => { const v = [-0.72, 0.5, 0.42], l = Math.hypot(...v); return v.map(x => x / l); })();
+  let raf = 0;
+  const P = [150, 106], R = 30, back = [-0.8, 0.6], across = [0.6, 0.8], tilt = -37 * Math.PI / 180;
+  const at = (base, a, b) => [base[0] + back[0] * a + across[0] * b, base[1] + back[1] * a + across[1] * b];
+  const lines = [[44, 34, 116, 0.62, 5.2], [-44, 30, 98, 0.62, 5.2], [66, 52, 104, 0.38, 4.4], [-64, 50, 86, 0.38, 4.4]];
+
+  function gradient(ctx, a, b, a0, a1) {
+    const g = ctx.createLinearGradient(a[0], a[1], b[0], b[1]);
+    g.addColorStop(0, `rgba(255,255,255,${a0})`); g.addColorStop(1, `rgba(255,255,255,${a1})`);
+    return g;
+  }
 
   function draw(it, time) {
-    const { cv, opts } = it;
+    const { cv, ctx, opts } = it;
     const dpr = window.devicePixelRatio || 1;
-    const css = Math.min(cv.clientWidth, cv.clientHeight);
-    if (!css) return;
-    const N = Math.min(144, Math.round(css * dpr * (opts.scale || 1)));
-    if (cv.width !== N) { cv.width = cv.height = N; it.img = it.ctx.createImageData(N, N); it.h = new Float32Array(N * N); }
-    const spin = time * 0.00025 * (opts.speed || 1) + it.phase;
-    const dirs = craters.map(c => {
-      const lo = c.lon + spin;
-      return [Math.cos(c.lat) * Math.sin(lo), Math.sin(c.lat), Math.cos(c.lat) * Math.cos(lo), c];
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const s = Math.min(w, h) / 256 * (opts.scale || 1.25);
+    ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (w / 2 - 128 * s), dpr * (h / 2 - 128 * s));
+    ctx.clearRect(0, 0, 256, 256);
+    const t = time * 0.001 * (opts.speed || 1) + it.phase;
+    const jitter = Math.sin(t * 7) * 0.6;
+    const c = [P[0] + jitter * across[0], P[1] + jitter * across[1]];
+    const tail = at(c, 158, 0);
+    ctx.beginPath();
+    ctx.moveTo(...at(c, 0, 26)); ctx.lineTo(...at(c, 158, 5)); ctx.lineTo(...at(c, 158, -5)); ctx.lineTo(...at(c, 0, -26));
+    ctx.closePath();
+    ctx.fillStyle = gradient(ctx, c, tail, 0.95, 0.04); ctx.fill();
+    ctx.lineCap = "round";
+    lines.forEach(([off, from, to, alpha, width], i) => {
+      const phase = (t * 1.6 + i * 0.37) % 1;
+      const shift = phase * 60;
+      const fade = Math.sin(Math.PI * phase);
+      const a = at(c, from + shift, off), b = at(c, to + shift, off);
+      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b);
+      ctx.strokeStyle = gradient(ctx, a, b, alpha * fade, alpha * 0.25 * fade);
+      ctx.lineWidth = width * (opts.line || 1); ctx.stroke();
     });
-    const R = N / 2 - 0.5, h = it.h, px = it.img.data;
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const u = (x + 0.5 - N / 2) / R, v = (N / 2 - y - 0.5) / R, r = u * u + v * v;
-      let hv = 0;
-      if (r <= 1) {
-        const z = Math.sqrt(1 - r);
-        for (const [dx, dy, dz, c] of dirs) {
-          const d = u * dx + v * dy + z * dz;
-          if (d < c.cos) continue;
-          const t = Math.acos(Math.min(1, d)) / c.size;
-          hv += t < 1 ? c.depth * c.size * 0.26 * (t * t - 1) : c.depth * c.size * 0.26 * 0.4 * Math.cos((t - 1) / 0.45 * Math.PI / 2);
-        }
-      }
-      h[y * N + x] = hv;
-    }
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const i = (y * N + x) * 4;
-      const u = (x + 0.5 - N / 2) / R, v = (N / 2 - y - 0.5) / R, r = u * u + v * v;
-      if (r > 1.02) { px[i + 3] = 0; continue; }
-      const z = Math.sqrt(Math.max(0, 1 - r));
-      const at = (a, b) => h[Math.min(N - 1, Math.max(0, b)) * N + Math.min(N - 1, Math.max(0, a))];
-      const gx = (at(x + 1, y) - at(x - 1, y)) / 2 * R, gy = (at(x, y - 1) - at(x, y + 1)) / 2 * R;
-      let nx = u - gx * 0.9, ny = v - gy * 0.9, nz = z;
-      const l = Math.hypot(nx, ny, nz) || 1;
-      const lam = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) / l);
-      let g = 0.035 + Math.pow(lam, 0.85) * 0.86;
-      const edge = Math.min(1, (1.02 - r) / 0.04 * 1.0);
-      if (r > 0.96) g = Math.max(g, 0.24 * (1 - (1 - Math.sqrt(r)) * R / 2.2));
-      const c = Math.round(Math.min(1, g) * 255);
-      px[i] = px[i + 1] = px[i + 2] = c; px[i + 3] = Math.round(255 * Math.max(0, Math.min(1, edge)));
-    }
-    it.ctx.putImageData(it.img, 0, 0);
+    ctx.beginPath(); ctx.arc(c[0], c[1], R + 9, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fill();
+    ctx.beginPath(); ctx.arc(c[0], c[1], R, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill();
+    const spin = t * 2.2;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(c[0], c[1], R - 0.5, 0, Math.PI * 2); ctx.clip();
+    ctx.strokeStyle = "rgba(0,0,0,.32)"; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.ellipse(c[0], c[1], Math.max(0.5, Math.abs(Math.cos(spin)) * (R - 1)), R - 1, tilt, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(c[0], c[1], R - 1, R * 0.34, tilt, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
   }
 
   function loop(time) {
     raf = 0;
-    if (time - last > 32) {
-      last = time;
-      for (const it of items) {
-        if (!it.cv.isConnected) { items.delete(it); continue; }
-        draw(it, time);
-      }
+    for (const it of items) {
+      if (!it.cv.isConnected) { items.delete(it); continue; }
+      draw(it, time);
     }
     if (items.size && !document.hidden) raf = requestAnimationFrame(loop);
   }

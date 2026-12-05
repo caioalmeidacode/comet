@@ -113,7 +113,7 @@ Data from `%LOCALAPPDATA%\Looking Glass`, `Persephone` or `Cyclicus` is adopted 
 | `internal/server/` | Local listener, request decoding and JSON responses |
 | `web/` | Embedded interface: `app.js` with one file per editor |
 | `assets/` | Icon sources |
-| `tools/icon/` | Icon generator: `assets/icon.png`, `assets/mercury.ico`, `web/img` |
+| `tools/icon/` | Icon generator: `assets/icon.svg`, `assets/mercury.ico`, `web/img` |
 | `tools/winres/` | Windows resource generator |
 
 ## License

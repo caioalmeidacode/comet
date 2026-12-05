@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" shape-rendering="geometricPrecision">
+<defs><radialGradient id="g" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#1c1c1c"/><stop offset="1" stop-color="#050505"/></radialGradient>
+<linearGradient id="t" gradientUnits="userSpaceOnUse" x1="150.00" y1="106.00" x2="23.60" y2="200.80"><stop offset="0" stop-color="#fff" stop-opacity="0.95"/><stop offset="1" stop-color="#fff" stop-opacity="0.04"/></linearGradient>
+<linearGradient id="l0" gradientUnits="userSpaceOnUse" x1="149.20" y1="161.60" x2="83.60" y2="210.80"><stop offset="0" stop-color="#fff" stop-opacity="0.62"/><stop offset="1" stop-color="#fff" stop-opacity="0.15"/></linearGradient>
+<linearGradient id="l1" gradientUnits="userSpaceOnUse" x1="99.60" y1="88.80" x2="45.20" y2="129.60"><stop offset="0" stop-color="#fff" stop-opacity="0.62"/><stop offset="1" stop-color="#fff" stop-opacity="0.15"/></linearGradient>
+<linearGradient id="l2" gradientUnits="userSpaceOnUse" x1="148.00" y1="190.00" x2="106.40" y2="221.20"><stop offset="0" stop-color="#fff" stop-opacity="0.38"/><stop offset="1" stop-color="#fff" stop-opacity="0.10"/></linearGradient>
+<linearGradient id="l3" gradientUnits="userSpaceOnUse" x1="71.60" y1="84.80" x2="42.80" y2="106.40"><stop offset="0" stop-color="#fff" stop-opacity="0.38"/><stop offset="1" stop-color="#fff" stop-opacity="0.10"/></linearGradient>
+<clipPath id="c"><rect x="1.536" y="1.536" width="252.928" height="252.928"/></clipPath></defs>
+<rect width="256" height="256" fill="url(#g)"/>
+<rect x="1.536" y="1.536" width="252.928" height="252.928" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="3.072"/>
+<g clip-path="url(#c)">
+<path d="M165.60 126.80 L26.60 204.80 L20.60 196.80 L134.40 85.20 Z" fill="url(#t)"/>
+<path d="M149.20 161.60 L83.60 210.80" stroke="url(#l0)" stroke-width="5.20" stroke-linecap="round"/>
+<path d="M99.60 88.80 L45.20 129.60" stroke="url(#l1)" stroke-width="5.20" stroke-linecap="round"/>
+<path d="M148.00 190.00 L106.40 221.20" stroke="url(#l2)" stroke-width="4.40" stroke-linecap="round"/>
+<path d="M71.60 84.80 L42.80 106.40" stroke="url(#l3)" stroke-width="4.40" stroke-linecap="round"/>
+<circle cx="150.00" cy="106.00" r="39.00" fill="#fff" fill-opacity="0.08"/>
+<circle cx="150.00" cy="106.00" r="30.00" fill="#fff"/>
+<g fill="none" stroke="#000" stroke-opacity="0.32" stroke-width="2.6"><ellipse cx="150.00" cy="106.00" rx="12.60" ry="29.00" transform="rotate(-37.00 150.00 106.00)"/><ellipse cx="150.00" cy="106.00" rx="29.00" ry="10.20" transform="rotate(-37.00 150.00 106.00)"/></g>
+</g></svg>

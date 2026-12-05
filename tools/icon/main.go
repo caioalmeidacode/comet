@@ -8,146 +8,158 @@ import (
 	"image/png"
 	"math"
 	"os"
+	"strings"
 )
 
-type vec struct{ x, y, z float64 }
+type pt struct{ x, y float64 }
 
-func (a vec) dot(b vec) float64 { return a.x*b.x + a.y*b.y + a.z*b.z }
-
-func (a vec) norm() vec {
-	l := math.Sqrt(a.dot(a))
-	return vec{a.x / l, a.y / l, a.z / l}
-}
-
-type crater struct{ lat, lon, size, depth float64 }
+func add(a, b pt) pt             { return pt{a.x + b.x, a.y + b.y} }
+func mul(a pt, k float64) pt     { return pt{a.x * k, a.y * k} }
+func lerp(a, b pt, t float64) pt { return add(a, mul(pt{b.x - a.x, b.y - a.y}, t)) }
+func f(v float64) string         { return fmt.Sprintf("%.2f", v) }
+func xy(p pt) string             { return f(p.x) + " " + f(p.y) }
 
 var (
-	craters = []crater{
-		{28, -28, 17, 1}, {-18, 12, 17, 0.9}, {42, 34, 9, 1}, {-44, -36, 12, 0.8}, {6, -54, 10, 0.9},
-		{-6, 46, 13, 0.8}, {62, -4, 8, 0.7}, {12, 18, 6, 1}, {-30, 58, 8, 0.7}, {20, 64, 7, 0.8},
-		{-58, 20, 9, 0.7}, {34, 2, 5, 1}, {-2, -18, 5, 0.9}, {-24, -62, 7, 0.7}, {52, -50, 7, 0.7},
-		{-40, -8, 5, 0.9}, {0, 82, 10, 0.6}, {16, -80, 9, 0.6},
-	}
-	light  = vec{-0.72, 0.5, 0.42}.norm()
-	center = 128.0
-	radius = 84.0
-	stars  = [][3]float64{{30, 36, 1.6}, {214, 28, 1.2}, {226, 92, 1.8}, {22, 160, 1.1}, {48, 226, 1.5}, {200, 222, 1.3}, {236, 180, 1}, {122, 18, 1}, {16, 98, 0.9}}
+	planet = pt{150, 106}
+	radius = 30.0
+	back   = pt{-0.8, 0.6}
+	across = pt{0.6, 0.8}
+	tilt   = -37.0
+	trail  = []pt{add(planet, mul(across, 26)), add(add(planet, mul(back, 158)), mul(across, 5)), add(add(planet, mul(back, 158)), mul(across, -5)), add(planet, mul(across, -26))}
+	lines  = []struct{ off, from, to, alpha, width float64 }{{44, 34, 116, 0.62, 5.2}, {-44, 30, 98, 0.62, 5.2}, {66, 52, 104, 0.38, 4.4}, {-64, 50, 86, 0.38, 4.4}}
 )
 
-func dir(lat, lon float64) vec {
-	la, lo := lat*math.Pi/180, lon*math.Pi/180
-	return vec{math.Cos(la) * math.Sin(lo), math.Sin(la), math.Cos(la) * math.Cos(lo)}
+func line(i int) (pt, pt) {
+	l := lines[i]
+	base := add(planet, mul(across, l.off))
+	return add(base, mul(back, l.from)), add(base, mul(back, l.to))
 }
 
-func hash(x, y, z int) float64 {
-	h := uint32(x*374761393 + y*668265263 + z*1274126177)
-	h = (h ^ (h >> 13)) * 1274126177
-	return float64(h^(h>>16)) / 4294967295
-}
-
-func noise(p vec) float64 {
-	var s, amp, tot float64 = 0, 1, 0
-	for o := 0; o < 4; o++ {
-		f := math.Pow(2, float64(o)) * 3
-		x, y, z := p.x*f, p.y*f, p.z*f
-		ix, iy, iz := math.Floor(x), math.Floor(y), math.Floor(z)
-		fx, fy, fz := x-ix, y-iy, z-iz
-		fx, fy, fz = fx*fx*(3-2*fx), fy*fy*(3-2*fy), fz*fz*(3-2*fz)
-		var v float64
-		for c := 0; c < 8; c++ {
-			dx, dy, dz := c&1, c>>1&1, c>>2&1
-			w := (float64(dx)*fx + float64(1-dx)*(1-fx)) * (float64(dy)*fy + float64(1-dy)*(1-fy)) * (float64(dz)*fz + float64(1-dz)*(1-fz))
-			v += w * hash(int(ix)+dx, int(iy)+dy, int(iz)+dz)
-		}
-		s += v * amp
-		tot += amp
-		amp *= 0.5
-	}
-	return s / tot
-}
-
-func height(n vec) float64 {
-	var h float64
-	for _, c := range craters {
-		d := math.Acos(math.Max(-1, math.Min(1, n.dot(dir(c.lat, c.lon))))) * 180 / math.Pi
-		t := d / c.size
-		switch {
-		case t < 1:
-			h += c.depth * c.size * 0.0045 * (t*t - 1)
-		case t < 1.45:
-			h += c.depth * c.size * 0.0045 * 0.4 * math.Cos((t-1)/0.45*math.Pi/2)
+func inPoly(p pt, poly []pt) bool {
+	in := false
+	for i, j := 0, len(poly)-1; i < len(poly); j, i = i, i+1 {
+		a, b := poly[i], poly[j]
+		if (a.y > p.y) != (b.y > p.y) && p.x < (b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x {
+			in = !in
 		}
 	}
-	return h
+	return in
 }
 
-func surface(x, y float64) (vec, bool) {
-	u, v := (x-center)/radius, (center-y)/radius
-	r := u*u + v*v
-	if r > 1 {
-		return vec{}, false
-	}
-	return vec{u, v, math.Sqrt(1 - r)}, true
+func segDist(p, a, b pt) float64 {
+	dx, dy := b.x-a.x, b.y-a.y
+	t := math.Max(0, math.Min(1, ((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)))
+	return math.Hypot(p.x-a.x-t*dx, p.y-a.y-t*dy)
 }
 
-func shade(x, y float64) (float64, bool) {
-	n, ok := surface(x, y)
-	if !ok {
-		return 0, false
+func onEllipse(p, c pt, rx, ry, rot, w float64) bool {
+	s, co := math.Sincos(-rot * math.Pi / 180)
+	dx, dy := p.x-c.x, p.y-c.y
+	u, v := dx*co-dy*s, dx*s+dy*co
+	k := math.Sqrt(u*u/(rx*rx) + v*v/(ry*ry))
+	if k == 0 {
+		return false
 	}
-	const e = 0.6
-	hx := func(dx, dy float64) float64 {
-		m, ok := surface(x+dx, y+dy)
-		if !ok {
-			return height(n)
-		}
-		return height(m)
+	g := math.Hypot(u/(rx*rx), v/(ry*ry)) * k
+	return math.Abs(k-1)/g*k <= w/2
+}
+
+type layer struct {
+	cover func(pt) bool
+	alpha func(pt) float64
+	gray  float64
+}
+
+func flat(a float64) func(pt) float64 { return func(pt) float64 { return a } }
+
+func ramp(a0, a1 float64, from, to pt) func(pt) float64 {
+	dx, dy := to.x-from.x, to.y-from.y
+	return func(p pt) float64 {
+		t := math.Max(0, math.Min(1, ((p.x-from.x)*dx+(p.y-from.y)*dy)/(dx*dx+dy*dy)))
+		return a0 + (a1-a0)*t
 	}
-	gx := (hx(e, 0) - hx(-e, 0)) / (2 * e) * radius
-	gy := (hx(0, -e) - hx(0, e)) / (2 * e) * radius
-	p := vec{n.x - gx*0.9, n.y - gy*0.9, n.z}.norm()
-	lambert := math.Max(0, p.dot(light))
-	albedo := 0.72 + 0.32*noise(n)
-	lit := math.Pow(lambert, 0.85) * albedo
-	return math.Min(1, 0.035+lit*0.97), true
+}
+
+func layers() []layer {
+	tail := add(planet, mul(back, 158))
+	var ls []layer
+	ls = append(ls,
+		layer{func(p pt) bool { return p.x < 3.072 || p.y < 3.072 || p.x > 252.928 || p.y > 252.928 }, flat(0.12), 1},
+		layer{func(p pt) bool { return inPoly(p, trail) }, ramp(0.95, 0.04, planet, tail), 1},
+	)
+	for i := range lines {
+		a, b := line(i)
+		l := lines[i]
+		ls = append(ls, layer{func(p pt) bool { return segDist(p, a, b) <= l.width/2 }, ramp(l.alpha, l.alpha*0.25, a, b), 1})
+	}
+	return append(ls,
+		layer{func(p pt) bool { return math.Hypot(p.x-planet.x, p.y-planet.y) <= radius+9 }, flat(0.08), 1},
+		layer{func(p pt) bool { return math.Hypot(p.x-planet.x, p.y-planet.y) <= radius }, flat(1), 1},
+		layer{func(p pt) bool { return onEllipse(p, planet, radius*0.42, radius-1, tilt, 2.6) }, flat(0.32), 0},
+		layer{func(p pt) bool { return onEllipse(p, planet, radius-1, radius*0.34, tilt, 2.6) }, flat(0.32), 0},
+	)
+}
+
+func background(p pt) float64 {
+	d := math.Hypot((p.x-128)/256, (p.y-89.6)/256) / 0.75
+	t := math.Min(1, d)
+	return (28*(1-t) + 5*t) / 255
 }
 
 func render(size int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	const ss = 4
+	ls := layers()
+	const ss = 6
 	scale := 256 / float64(size)
-	for py := 0; py < size; py++ {
-		for px := 0; px < size; px++ {
+	for y := 0; y < size; y++ {
+		for x := 0; x < size; x++ {
 			var g float64
 			for sy := 0; sy < ss; sy++ {
 				for sx := 0; sx < ss; sx++ {
-					x, y := (float64(px)+(float64(sx)+0.5)/ss)*scale, (float64(py)+(float64(sy)+0.5)/ss)*scale
-					dx, dy := (x-128)/256, (y-90)/256
-					bg := 0.11 - 0.09*math.Min(1, math.Sqrt(dx*dx+dy*dy)/0.75)
-					for _, s := range stars {
-						if d := math.Hypot(x-s[0], y-s[1]); d < s[2]*2.2 {
-							bg = math.Max(bg, math.Exp(-d*d/(s[2]*s[2]*0.8)))
-						}
-					}
-					if x < 3.072 || y < 3.072 || x > 252.928 || y > 252.928 {
-						bg = bg*0.88 + 0.12
-					}
-					v := bg
-					if s, ok := shade(x, y); ok {
-						v = s
-						if r := math.Hypot(x-center, y-center); r > radius-2.2 {
-							v = math.Max(v, 0.24*(1-(radius-r)/2.2))
+					p := pt{(float64(x) + (float64(sx)+0.5)/ss) * scale, (float64(y) + (float64(sy)+0.5)/ss) * scale}
+					v := background(p)
+					for _, l := range ls {
+						if l.cover(p) {
+							a := l.alpha(p)
+							v = v*(1-a) + l.gray*a
 						}
 					}
 					g += v
 				}
 			}
 			c := uint8(math.Round(g / (ss * ss) * 255))
-			o := img.PixOffset(px, py)
+			o := img.PixOffset(x, y)
 			img.Pix[o], img.Pix[o+1], img.Pix[o+2], img.Pix[o+3] = c, c, c, 255
 		}
 	}
 	return img
+}
+
+func svg() string {
+	var b strings.Builder
+	tail := add(planet, mul(back, 158))
+	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" shape-rendering="geometricPrecision">` + "\n")
+	b.WriteString(`<defs><radialGradient id="g" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#1c1c1c"/><stop offset="1" stop-color="#050505"/></radialGradient>` + "\n")
+	fmt.Fprintf(&b, `<linearGradient id="t" gradientUnits="userSpaceOnUse" x1="%s" y1="%s" x2="%s" y2="%s"><stop offset="0" stop-color="#fff" stop-opacity="0.95"/><stop offset="1" stop-color="#fff" stop-opacity="0.04"/></linearGradient>`+"\n", f(planet.x), f(planet.y), f(tail.x), f(tail.y))
+	for i := range lines {
+		a, c := line(i)
+		fmt.Fprintf(&b, `<linearGradient id="l%d" gradientUnits="userSpaceOnUse" x1="%s" y1="%s" x2="%s" y2="%s"><stop offset="0" stop-color="#fff" stop-opacity="%s"/><stop offset="1" stop-color="#fff" stop-opacity="%s"/></linearGradient>`+"\n", i, f(a.x), f(a.y), f(c.x), f(c.y), f(lines[i].alpha), f(lines[i].alpha*0.25))
+	}
+	b.WriteString(`<clipPath id="c"><rect x="1.536" y="1.536" width="252.928" height="252.928"/></clipPath></defs>` + "\n")
+	b.WriteString(`<rect width="256" height="256" fill="url(#g)"/>` + "\n")
+	b.WriteString(`<rect x="1.536" y="1.536" width="252.928" height="252.928" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="3.072"/>` + "\n")
+	b.WriteString(`<g clip-path="url(#c)">` + "\n")
+	fmt.Fprintf(&b, `<path d="M%s L%s L%s L%s Z" fill="url(#t)"/>`+"\n", xy(trail[0]), xy(trail[1]), xy(trail[2]), xy(trail[3]))
+	for i := range lines {
+		a, c := line(i)
+		fmt.Fprintf(&b, `<path d="M%s L%s" stroke="url(#l%d)" stroke-width="%s" stroke-linecap="round"/>`+"\n", xy(a), xy(c), i, f(lines[i].width))
+	}
+	fmt.Fprintf(&b, `<circle cx="%s" cy="%s" r="%s" fill="#fff" fill-opacity="0.08"/>`+"\n", f(planet.x), f(planet.y), f(radius+9))
+	fmt.Fprintf(&b, `<circle cx="%s" cy="%s" r="%s" fill="#fff"/>`+"\n", f(planet.x), f(planet.y), f(radius))
+	fmt.Fprintf(&b, `<g fill="none" stroke="#000" stroke-opacity="0.32" stroke-width="2.6"><ellipse cx="%[1]s" cy="%[2]s" rx="%[3]s" ry="%[4]s" transform="rotate(%[5]s %[1]s %[2]s)"/><ellipse cx="%[1]s" cy="%[2]s" rx="%[4]s" ry="%[6]s" transform="rotate(%[5]s %[1]s %[2]s)"/></g>`+"\n",
+		f(planet.x), f(planet.y), f(radius*0.42), f(radius-1), f(tilt), f(radius*0.34))
+	b.WriteString("</g></svg>\n")
+	return b.String()
 }
 
 func pngBytes(img image.Image) []byte {
@@ -183,11 +195,12 @@ func must(err error) {
 }
 
 func main() {
-	must(os.WriteFile("assets/icon.png", pngBytes(render(512)), 0o644))
+	os.Remove("assets/icon.png")
+	must(os.WriteFile("assets/icon.svg", []byte(svg()), 0o644))
 	must(os.WriteFile("assets/mercury.ico", ico([]int{16, 20, 24, 32, 40, 48, 64, 96, 128, 256}), 0o644))
 	must(os.WriteFile("web/img/favicon.ico", ico([]int{16, 24, 32, 48, 64}), 0o644))
 	for _, s := range []int{16, 32, 48, 96, 256} {
 		must(os.WriteFile(fmt.Sprintf("web/img/icon-%d.png", s), pngBytes(render(s)), 0o644))
 	}
-	fmt.Println("icon: assets/icon.png, assets/mercury.ico, web/img")
+	fmt.Println("icon: assets/icon.svg, assets/mercury.ico, web/img")
 }

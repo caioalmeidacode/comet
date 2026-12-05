@@ -132,7 +132,7 @@ function renderSidebar() {
       <div class="brand"><canvas id="logo"></canvas><div class="word">Mercury</div></div>
       <nav class="nav" id="nav"></nav>
       <div class="side-status" id="side-status"></div>`;
-    Planet.attach($("#logo"), { line: 1.2 });
+    Planet.attach($("#logo"), { line: 1.1, scale: 1.3 });
   }
   $("#nav").innerHTML = ORDER.filter(v => VIEWS[v]).map(v => {
     const d = VIEWS[v];
