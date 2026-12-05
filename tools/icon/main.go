@@ -13,28 +13,43 @@ import (
 type pt struct{ x, y float64 }
 
 var (
-	frontTL = pt{78, 30}
-	frontTR = pt{200, 62}
-	frontBR = pt{200, 204}
-	frontBL = pt{78, 228}
-	backTL  = pt{67, 36}
-	backBL  = pt{67, 222}
-	front   = []pt{frontTL, frontTR, frontBR, frontBL}
-	side    = []pt{backTL, frontTL, frontBL, backBL}
-	hull    = []pt{backTL, frontTL, frontTR, frontBR, frontBL, backBL}
-	window  = []pt{{0.12, 0.13}, {0.5, 0.08}, {0.56, 0.52}, {0.17, 0.58}}
+	canvasTL = pt{100, 34}
+	canvasTR = pt{216, 46}
+	canvasBR = pt{216, 178}
+	canvasBL = pt{100, 190}
+	canvas   = []pt{canvasTL, canvasTR, canvasBR, canvasBL}
+	legs     = [][]pt{{{122, 186}, {108, 236}}, {{194, 180}, {210, 236}}, {{158, 182}, {158, 226}}}
+	stroke   = []pt{{0.1, 0.78}, {0.32, 0.5}, {0.55, 0.62}, {0.8, 0.36}}
+	sun      = pt{0.72, 0.24}
+	soundbox = pt{70, 206}
 )
 
 func lerp(a, b pt, t float64) pt { return pt{a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t} }
 
-func onFront(u, v float64) pt { return lerp(lerp(frontTL, frontTR, u), lerp(frontBL, frontBR, u), v) }
+func onCanvas(p pt) pt {
+	return lerp(lerp(canvasTL, canvasTR, p.x), lerp(canvasBL, canvasBR, p.x), p.y)
+}
 
-func onGlass(p pt) pt { return onFront(0.085+p.x*0.83, 0.065+p.y*0.87) }
+func bezier(ps []pt, n int) []pt {
+	out := make([]pt, 0, n+1)
+	for i := 0; i <= n; i++ {
+		t := float64(i) / float64(n)
+		q := append([]pt(nil), ps...)
+		for len(q) > 1 {
+			for k := 0; k < len(q)-1; k++ {
+				q[k] = lerp(q[k], q[k+1], t)
+			}
+			q = q[:len(q)-1]
+		}
+		out = append(out, q[0])
+	}
+	return out
+}
 
-func toScreen(uv []pt) []pt {
-	out := make([]pt, len(uv))
-	for i, p := range uv {
-		out[i] = onGlass(p)
+func mirrorX(ps []pt, axis float64) []pt {
+	out := make([]pt, len(ps))
+	for i, p := range ps {
+		out[i] = pt{2*axis - p.x, p.y}
 	}
 	return out
 }
@@ -50,23 +65,31 @@ func inPoly(p pt, poly []pt) bool {
 	return in
 }
 
-func segDist(p, a, b pt) float64 {
+func segT(p, a, b pt) (float64, float64) {
 	dx, dy := b.x-a.x, b.y-a.y
 	t := math.Max(0, math.Min(1, ((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)))
-	return math.Hypot(p.x-a.x-t*dx, p.y-a.y-t*dy)
+	return math.Hypot(p.x-a.x-t*dx, p.y-a.y-t*dy), t
 }
 
-func onLine(p pt, line []pt, w float64, closed bool) bool {
+func onLine(p pt, line []pt, w func(f float64) float64, closed bool) bool {
 	n := len(line) - 1
 	if closed {
 		n++
 	}
 	for i := 0; i < n; i++ {
-		if segDist(p, line[i], line[(i+1)%len(line)]) <= w/2 {
+		d, t := segT(p, line[i], line[(i+1)%len(line)])
+		if d <= w((float64(i)+t)/float64(n))/2 {
 			return true
 		}
 	}
 	return false
+}
+
+func width(v float64) func(float64) float64 { return func(float64) float64 { return v } }
+
+func inOval(p, c pt, rx, ry float64) bool {
+	dx, dy := (p.x-c.x)/rx, (p.y-c.y)/ry
+	return dx*dx+dy*dy <= 1
 }
 
 type paint struct {
@@ -85,36 +108,82 @@ func ramp(a0, a1 float64, from, to pt) func(pt) float64 {
 	}
 }
 
-func paints() []paint {
-	glass := toScreen([]pt{{0, 0}, {1, 0}, {1, 1}, {0, 1}})
-	bevel := []pt{onFront(0.042, 0.03), onFront(0.958, 0.03), onFront(0.958, 0.97), onFront(0.042, 0.97)}
-	win := toScreen(window)
-	midV := toScreen([]pt{lerp(window[0], window[1], 0.5), lerp(window[3], window[2], 0.5)})
-	midH := toScreen([]pt{lerp(window[0], window[3], 0.5), lerp(window[1], window[2], 0.5)})
-	inGlass := func(p pt) bool { return inPoly(p, glass) }
-	band := func(off, w float64) func(pt) bool {
-		return func(p pt) bool {
-			d := (p.x + p.y*0.7 - 230) / 1.22
-			return inGlass(p) && d >= off && d <= off+w
+type lyre struct {
+	arms    [][]pt
+	yoke    []pt
+	strings [][]pt
+}
+
+func makeLyre() lyre {
+	left := bezier([]pt{{56, 204}, {16, 178}, {28, 118}, {52, 102}, {28, 72}}, 40)
+	l := lyre{arms: [][]pt{left, mirrorX(left, 70)}, yoke: []pt{{34, 100}, {106, 100}}}
+	for _, x := range []float64{56, 63, 70, 77, 84} {
+		l.strings = append(l.strings, []pt{{x, 102}, {x, 200}})
+	}
+	return l
+}
+
+func (l lyre) solid(p pt, grow float64) bool {
+	for _, a := range l.arms {
+		if onLine(p, a, func(f float64) float64 { return 7 + 4*(1-f) + 2*grow }, false) {
+			return true
+		}
+		if e := a[len(a)-1]; math.Hypot(p.x-e.x, p.y-e.y) <= 6+grow {
+			return true
 		}
 	}
-	return []paint{
+	return onLine(p, l.yoke, width(6+2*grow), false) || inOval(p, soundbox, 26+grow, 15+grow)
+}
+
+func paints() []paint {
+	ly := makeLyre()
+	brushLine := bezier(stroke, 60)
+	paint1 := make([]pt, len(brushLine))
+	for i, q := range brushLine {
+		paint1[i] = onCanvas(q)
+	}
+	tip := paint1[len(paint1)-1]
+	dir := pt{0.62, 0.78}
+	ferrule := []pt{{tip.x + dir.x*8, tip.y + dir.y*8}, {tip.x + dir.x*22, tip.y + dir.y*22}}
+	handle := []pt{ferrule[1], {tip.x + dir.x*70, tip.y + dir.y*70}}
+	sunC := onCanvas(sun)
+	inCanvas := func(p pt) bool { return inPoly(p, canvas) }
+	horizon := []pt{onCanvas(pt{0.08, 0.88}), onCanvas(pt{0.5, 0.86}), onCanvas(pt{0.66, 0.9})}
+	ps := []paint{
 		{func(pt) bool { return true }, flat(1), 0.03},
 		{func(p pt) bool { return p.x < 3.072 || p.y < 3.072 || p.x > 252.928 || p.y > 252.928 }, flat(0.12), 1},
-		{func(p pt) bool { return inPoly(p, side) }, ramp(0.36, 0.14, backTL, backBL), 1},
-		{func(p pt) bool { return inPoly(p, front) }, flat(1), 0},
-		{func(p pt) bool { return inPoly(p, front) }, ramp(0.3, 0.08, frontTL, frontBR), 1},
-		{func(p pt) bool { return onLine(p, bevel, 1.6, true) }, ramp(0.4, 0.12, frontTL, frontBR), 1},
-		{func(p pt) bool { return inGlass(p) }, flat(1), 0.02},
-		{func(p pt) bool { return inGlass(p) }, ramp(0.34, 0.04, glass[0], glass[2]), 1},
-		{func(p pt) bool { return inPoly(p, win) }, ramp(0.62, 0.12, win[0], win[2]), 1},
-		{func(p pt) bool { return onLine(p, midV, 4, false) || onLine(p, midH, 4, false) }, flat(0.85), 0.03},
-		{band(-14, 18), flat(0.26), 1},
-		{band(12, 5), flat(0.2), 1},
-		{func(p pt) bool { return onLine(p, glass, 3, true) }, flat(1), 1},
-		{func(p pt) bool { return segDist(p, frontTL, frontBL) <= 1.8 }, flat(0.8), 1},
-		{func(p pt) bool { return onLine(p, hull, 5.5, true) }, flat(1), 1},
 	}
+	for _, leg := range legs {
+		l := leg
+		ps = append(ps, paint{func(p pt) bool { return onLine(p, l, width(5), false) }, flat(0.7), 1})
+	}
+	ps = append(ps,
+		paint{func(p pt) bool { return onLine(p, canvas, width(10), true) || inCanvas(p) }, flat(1), 0.03},
+		paint{inCanvas, ramp(0.3, 0.1, canvasTL, canvasBR), 1},
+		paint{func(p pt) bool { return inCanvas(p) && math.Hypot(p.x-sunC.x, p.y-sunC.y) <= 12 }, flat(0.85), 1},
+		paint{func(p pt) bool { return inCanvas(p) && onLine(p, horizon, width(3), false) }, flat(0.45), 1},
+		paint{func(p pt) bool {
+			return onLine(p, paint1, func(f float64) float64 { return 3 + 9*math.Sqrt(math.Sin(math.Pi*math.Min(1, f*1.08))) }, false)
+		}, flat(0.95), 1},
+		paint{func(p pt) bool { return onLine(p, canvas, width(4), true) }, flat(1), 1},
+		paint{func(p pt) bool { return onLine(p, handle, width(13), false) || onLine(p, ferrule, width(13), false) }, flat(1), 0.03},
+		paint{func(p pt) bool {
+			return onLine(p, []pt{tip, ferrule[0]}, func(f float64) float64 { return 2 + 6*f }, false)
+		}, flat(0.95), 1},
+		paint{func(p pt) bool { return onLine(p, ferrule, width(7), false) }, flat(1), 1},
+		paint{func(p pt) bool { return onLine(p, handle, func(f float64) float64 { return 5 - 1.5*f }, false) }, flat(0.75), 1},
+		paint{func(p pt) bool { return ly.solid(p, 3) }, flat(1), 0.03},
+		paint{func(p pt) bool { return inOval(p, soundbox, 26, 15) }, ramp(0.4, 0.12, pt{50, 192}, pt{90, 220}), 1},
+		paint{func(p pt) bool { return inOval(p, soundbox, 26, 15) && !inOval(p, soundbox, 23.5, 12.5) }, flat(1), 1},
+	)
+	for _, s := range ly.strings {
+		line := s
+		ps = append(ps, paint{func(p pt) bool { return onLine(p, line, width(1.8), false) }, flat(0.85), 1})
+	}
+	return append(ps,
+		paint{func(p pt) bool { return ly.solid(p, 0) && !inOval(p, soundbox, 26, 15) }, ramp(1, 0.75, pt{30, 70}, pt{110, 210}), 1},
+		paint{func(p pt) bool { return math.Hypot(p.x-70, p.y-196) <= 4 }, flat(1), 1},
+	)
 }
 
 func render(size int) *image.NRGBA {
