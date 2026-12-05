@@ -10,14 +10,12 @@ import (
 	"path/filepath"
 	"time"
 
-	"lookingglass/internal/app"
 	"lookingglass/internal/events"
 	"lookingglass/internal/server"
 	"lookingglass/internal/studio"
 )
 
 type StateView struct {
-	Version  string              `json:"version"`
 	Settings studio.Settings     `json:"settings"`
 	Library  []studio.Item       `json:"library"`
 	Capture  studio.CaptureState `json:"capture"`
@@ -29,7 +27,7 @@ type handler = func(w http.ResponseWriter, r *http.Request)
 
 func state() StateView {
 	d := studio.Default
-	return StateView{Version: app.Version, Settings: d.Store.Get(), Library: d.Lib.List(), Capture: d.Capture(), Jobs: d.Jobs(), Hotkey: studio.HotkeyLabel}
+	return StateView{Settings: d.Store.Get(), Library: d.Lib.List(), Capture: d.Capture(), Jobs: d.Jobs(), Hotkey: studio.HotkeyLabel}
 }
 
 func ok(w http.ResponseWriter) { server.WriteJSON(w, map[string]bool{"ok": true}) }
@@ -54,7 +52,7 @@ func Register(mux *http.ServeMux, token string) {
 	}
 
 	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) {
-		server.WriteJSON(w, map[string]string{"app": "looking-glass", "version": app.Version})
+		server.WriteJSON(w, map[string]string{"app": "looking-glass"})
 	})
 
 	handle("GET /api/state", func(w http.ResponseWriter, r *http.Request) { server.WriteJSON(w, state()) })

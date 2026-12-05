@@ -99,7 +99,6 @@ go run tools/winres/main.go
 | Path | Purpose |
 | --- | --- |
 | `cmd/lookingglass/` | Entry point: flags, wiring, window lifetime; Windows resources (`rsrc_windows_amd64.syso`) |
-| `internal/app/` | Name and version |
 | `internal/api/` | HTTP routes: state, files and uploads, jobs, audio tracks |
 | `internal/events/` | Event stream hub |
 | `internal/com/` | COM calls, GUIDs and errors |
@@ -114,7 +113,7 @@ go run tools/winres/main.go
 | `internal/server/` | Local listener, request decoding and JSON responses |
 | `web/` | Embedded interface: `app.js` with one file per editor |
 | `assets/` | Icon sources |
-| `tools/icon/` | Icon generator: `assets/icon.svg`, `assets/lookingglass.ico`, `web/img` |
+| `tools/icon/` | Icon generator: `assets/icon.png`, `assets/lookingglass.ico`, `web/img` |
 | `tools/winres/` | Windows resource generator |
 
 ## License

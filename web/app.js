@@ -129,12 +129,11 @@ function renderSidebar() {
   const sb = $("#sidebar");
   if (!$(".brand", sb)) {
     sb.innerHTML = `
-      <div class="brand"><canvas id="logo"></canvas><div><div class="word">Looking Glass</div><div class="ver mono" id="ver"></div></div></div>
+      <div class="brand"><canvas id="logo"></canvas><div class="word">Looking Glass</div></div>
       <nav class="nav" id="nav"></nav>
       <div class="side-status" id="side-status"></div>`;
     Glass.attach($("#logo"), { line: 1.2 });
   }
-  $("#ver").textContent = "v" + S.st.version;
   $("#nav").innerHTML = ORDER.filter(v => VIEWS[v]).map(v => {
     const d = VIEWS[v];
     const n = d.count ? d.count() : 0;
