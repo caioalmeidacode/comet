@@ -82,9 +82,6 @@ func setStoreString(store uintptr, key *propKey, value string) {
 	storeCall(store, 6, uintptr(unsafe.Pointer(key)), uintptr(unsafe.Pointer(&pv)))
 }
 
-// tagWindow gives the browser window a taskbar identity of its own, apart from
-// Edge and from the other apps, and makes a pinned button relaunch this
-// executable instead of the browser.
 func tagWindow(hwnd uintptr) {
 	var store uintptr
 	if r, _, _ := procSHGetPropertyStoreForWindow.Call(hwnd, uintptr(unsafe.Pointer(&iidPropertyStore)), uintptr(unsafe.Pointer(&store))); r != 0 || store == 0 {
