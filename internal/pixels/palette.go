@@ -1,34 +1,34 @@
-package gifs
+package pixels
 
 import (
 	"sort"
 )
 
-type rgb struct{ r, g, b uint8 }
+type RGB struct{ R, G, B uint8 }
 
-func (c rgb) key() uint32 { return uint32(c.r)<<16 | uint32(c.g)<<8 | uint32(c.b) }
+func (c RGB) key() uint32 { return uint32(c.R)<<16 | uint32(c.G)<<8 | uint32(c.B) }
 
-func fromKey(k uint32) rgb { return rgb{uint8(k >> 16), uint8(k >> 8), uint8(k)} }
+func fromKey(k uint32) RGB { return RGB{uint8(k >> 16), uint8(k >> 8), uint8(k)} }
 
-func dist(a, b rgb) int {
-	dr, dg, db := int(a.r)-int(b.r), int(a.g)-int(b.g), int(a.b)-int(b.b)
+func dist(a, b RGB) int {
+	dr, dg, db := int(a.R)-int(b.R), int(a.G)-int(b.G), int(a.B)-int(b.B)
 	return 2*dr*dr + 4*dg*dg + 3*db*db
 }
 
-type histogram struct {
+type Histogram struct {
 	counts map[uint32]uint32
 	total  uint64
 }
 
-func newHistogram() *histogram { return &histogram{counts: map[uint32]uint32{}} }
+func NewHistogram() *Histogram { return &Histogram{counts: map[uint32]uint32{}} }
 
-func (h *histogram) add(c rgb, n uint32) {
+func (h *Histogram) Add(c RGB, n uint32) {
 	h.counts[c.key()] += n
 	h.total += uint64(n)
 }
 
 type entry struct {
-	c rgb
+	c RGB
 	n float64
 }
 
@@ -38,12 +38,12 @@ const (
 	kmeansRounds = 5
 )
 
-func buildPalette(h *histogram, max int) []rgb {
+func BuildPalette(h *Histogram, max int) []RGB {
 	if max < 2 {
 		max = 2
 	}
 	if len(h.counts) == 0 {
-		return []rgb{{0, 0, 0}, {255, 255, 255}}
+		return []RGB{{0, 0, 0}, {255, 255, 255}}
 	}
 	all := make([]entry, 0, len(h.counts))
 	for k, n := range h.counts {
@@ -56,14 +56,14 @@ func buildPalette(h *histogram, max int) []rgb {
 		return all[i].c.key() < all[j].c.key()
 	})
 	if len(all) <= max {
-		out := make([]rgb, len(all))
+		out := make([]RGB, len(all))
 		for i, e := range all {
 			out[i] = e.c
 		}
 		return out
 	}
 
-	var fixed []rgb
+	var fixed []RGB
 	threshold := float64(h.total) * protectShare
 	rest := all[:0:0]
 	for _, e := range all {
@@ -75,7 +75,7 @@ func buildPalette(h *histogram, max int) []rgb {
 	}
 	rest = coarsen(rest)
 	boxes := medianCut(rest, max-len(fixed))
-	centers := make([]rgb, len(boxes))
+	centers := make([]RGB, len(boxes))
 	for i, b := range boxes {
 		centers[i] = mean(b)
 	}
@@ -90,33 +90,33 @@ func coarsen(es []entry) []entry {
 	type acc struct{ r, g, b, n float64 }
 	buckets := map[uint32]*acc{}
 	for _, e := range es {
-		k := uint32(e.c.r>>2)<<12 | uint32(e.c.g>>2)<<6 | uint32(e.c.b>>2)
+		k := uint32(e.c.R>>2)<<12 | uint32(e.c.G>>2)<<6 | uint32(e.c.B>>2)
 		a := buckets[k]
 		if a == nil {
 			a = &acc{}
 			buckets[k] = a
 		}
-		a.r += float64(e.c.r) * e.n
-		a.g += float64(e.c.g) * e.n
-		a.b += float64(e.c.b) * e.n
+		a.r += float64(e.c.R) * e.n
+		a.g += float64(e.c.G) * e.n
+		a.b += float64(e.c.B) * e.n
 		a.n += e.n
 	}
 	out := make([]entry, 0, len(buckets))
 	for _, a := range buckets {
-		out = append(out, entry{rgb{uint8(a.r/a.n + 0.5), uint8(a.g/a.n + 0.5), uint8(a.b/a.n + 0.5)}, a.n})
+		out = append(out, entry{RGB{uint8(a.r/a.n + 0.5), uint8(a.g/a.n + 0.5), uint8(a.b/a.n + 0.5)}, a.n})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].c.key() < out[j].c.key() })
 	return out
 }
 
-func channel(c rgb, axis int) float64 {
+func channel(c RGB, axis int) float64 {
 	switch axis {
 	case 0:
-		return float64(c.r)
+		return float64(c.R)
 	case 1:
-		return float64(c.g)
+		return float64(c.G)
 	}
-	return float64(c.b)
+	return float64(c.B)
 }
 
 var axisWeight = [3]float64{2, 4, 3}
@@ -193,25 +193,25 @@ func medianCut(es []entry, k int) [][]entry {
 	return out
 }
 
-func mean(es []entry) rgb {
+func mean(es []entry) RGB {
 	var r, g, b, n float64
 	for _, e := range es {
-		r += float64(e.c.r) * e.n
-		g += float64(e.c.g) * e.n
-		b += float64(e.c.b) * e.n
+		r += float64(e.c.R) * e.n
+		g += float64(e.c.G) * e.n
+		b += float64(e.c.B) * e.n
 		n += e.n
 	}
 	if n == 0 {
-		return rgb{}
+		return RGB{}
 	}
-	return rgb{uint8(r/n + 0.5), uint8(g/n + 0.5), uint8(b/n + 0.5)}
+	return RGB{uint8(r/n + 0.5), uint8(g/n + 0.5), uint8(b/n + 0.5)}
 }
 
-func refine(es []entry, fixed, centers []rgb) []rgb {
+func refine(es []entry, fixed, centers []RGB) []RGB {
 	if len(centers) == 0 {
 		return centers
 	}
-	all := append(append([]rgb{}, fixed...), centers...)
+	all := append(append([]RGB{}, fixed...), centers...)
 	nf := len(fixed)
 	for round := 0; round < kmeansRounds; round++ {
 		type acc struct{ r, g, b, n float64 }
@@ -227,9 +227,9 @@ func refine(es []entry, fixed, centers []rgb) []rgb {
 				continue
 			}
 			s := &sums[best-nf]
-			s.r += float64(e.c.r) * e.n
-			s.g += float64(e.c.g) * e.n
-			s.b += float64(e.c.b) * e.n
+			s.r += float64(e.c.R) * e.n
+			s.g += float64(e.c.G) * e.n
+			s.b += float64(e.c.B) * e.n
 			s.n += e.n
 		}
 		moved := false
@@ -237,7 +237,7 @@ func refine(es []entry, fixed, centers []rgb) []rgb {
 			if s.n == 0 {
 				continue
 			}
-			c := rgb{uint8(s.r/s.n + 0.5), uint8(s.g/s.n + 0.5), uint8(s.b/s.n + 0.5)}
+			c := RGB{uint8(s.r/s.n + 0.5), uint8(s.g/s.n + 0.5), uint8(s.b/s.n + 0.5)}
 			if c != centers[i] {
 				centers[i], all[nf+i] = c, c
 				moved = true
@@ -250,20 +250,20 @@ func refine(es []entry, fixed, centers []rgb) []rgb {
 	return centers
 }
 
-type mapper struct {
-	pal   []rgb
+type Mapper struct {
+	pal   []RGB
 	cache map[uint32]uint8
 }
 
-func newMapper(pal []rgb) *mapper {
-	m := &mapper{pal: pal, cache: make(map[uint32]uint8, 1<<14)}
+func NewMapper(pal []RGB) *Mapper {
+	m := &Mapper{pal: pal, cache: make(map[uint32]uint8, 1<<14)}
 	for i, c := range pal {
 		m.cache[c.key()] = uint8(i)
 	}
 	return m
 }
 
-func (m *mapper) nearest(c rgb) uint8 {
+func (m *Mapper) Nearest(c RGB) uint8 {
 	k := c.key()
 	if i, ok := m.cache[k]; ok {
 		return i

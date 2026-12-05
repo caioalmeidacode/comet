@@ -5,6 +5,8 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+
+	"persephone/internal/pixels"
 )
 
 type OptimizeOptions struct {
@@ -59,7 +61,7 @@ func Optimize(src Source, dst string, o OptimizeOptions) (OptimizeResult, error)
 		}
 	}
 	sw, sh := src.Size()
-	bw, _ := fitBox(sw, sh, o.MaxPx)
+	bw, _ := pixels.FitBox(sw, sh, o.MaxPx)
 	from, to := trimRange(src.Delays(), o.StartMs, o.EndMs)
 	maxColors := 255
 	if o.Colors > 0 {

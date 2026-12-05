@@ -5,6 +5,8 @@ import (
 	"compress/lzw"
 	"encoding/binary"
 	"io"
+
+	"persephone/internal/pixels"
 )
 
 type writer struct {
@@ -57,7 +59,7 @@ func tableBits(n int) int {
 	return bits
 }
 
-func newWriter(w io.Writer, width, height int, pal []rgb) *writer {
+func newWriter(w io.Writer, width, height int, pal []pixels.RGB) *writer {
 	g := &writer{w: bufio.NewWriterSize(w, 1<<16), width: width, height: height, transparent: len(pal)}
 	g.bits = tableBits(len(pal) + 1)
 	g.w.WriteString("GIF89a")
@@ -67,11 +69,11 @@ func newWriter(w io.Writer, width, height int, pal []rgb) *writer {
 	g.w.WriteByte(0)
 	g.w.WriteByte(0)
 	for i := 0; i < 1<<g.bits; i++ {
-		var c rgb
+		var c pixels.RGB
 		if i < len(pal) {
 			c = pal[i]
 		}
-		g.w.Write([]byte{c.r, c.g, c.b})
+		g.w.Write([]byte{c.R, c.G, c.B})
 	}
 	g.w.Write([]byte{0x21, 0xFF, 0x0B})
 	g.w.WriteString("NETSCAPE2.0")

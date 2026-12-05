@@ -5,6 +5,8 @@ import (
 	"image"
 	"io"
 	"math"
+
+	"persephone/internal/pixels"
 )
 
 type Source interface {
@@ -108,8 +110,8 @@ func Encode(src Source, w io.Writer, o EncodeOptions) (EncodeResult, error) {
 	if width <= 0 {
 		width = sw
 	}
-	dw, dh := scaleWidth(sw, sh, width)
-	rz := newResizer(sw, sh, dw, dh)
+	dw, dh := pixels.ScaleWidth(sw, sh, width)
+	rz := pixels.NewResizer(sw, sh, dw, dh)
 	total := (o.To - o.From + o.Step - 1) / o.Step
 	if total == 0 {
 		return EncodeResult{}, errEmpty
@@ -126,14 +128,14 @@ func Encode(src Source, w io.Writer, o EncodeOptions) (EncodeResult, error) {
 		if useCache && k < len(cache) {
 			return cache[k]
 		}
-		img := rz.apply(rep)
+		img := rz.Apply(rep)
 		if useCache {
 			cache = append(cache, img)
 		}
 		return img
 	}
 
-	hist := newHistogram()
+	hist := pixels.NewHistogram()
 	stride := max(1, dw*dh*total/paletteSamples)
 	counter := 0
 	var prev *image.RGBA
@@ -146,7 +148,7 @@ func Encode(src Source, w io.Writer, o EncodeOptions) (EncodeResult, error) {
 			}
 			counter++
 			if counter%stride == 0 {
-				hist.add(rgb{img.Pix[p], img.Pix[p+1], img.Pix[p+2]}, 1)
+				hist.Add(pixels.RGB{R: img.Pix[p], G: img.Pix[p+1], B: img.Pix[p+2]}, 1)
 			}
 		}
 		prev = img
@@ -157,8 +159,8 @@ func Encode(src Source, w io.Writer, o EncodeOptions) (EncodeResult, error) {
 	if err != nil {
 		return EncodeResult{}, err
 	}
-	pal := buildPalette(hist, o.Colors)
-	m := newMapper(pal)
+	pal := pixels.BuildPalette(hist, o.Colors)
+	m := pixels.NewMapper(pal)
 	cw := &countingWriter{w: w}
 	gw := newWriter(cw, dw, dh, pal)
 	transparent := byte(len(pal))
@@ -243,14 +245,14 @@ func Encode(src Source, w io.Writer, o EncodeOptions) (EncodeResult, error) {
 				r := float32(img.Pix[o4]) + errCur[e]
 				g := float32(img.Pix[o4+1]) + errCur[e+1]
 				b := float32(img.Pix[o4+2]) + errCur[e+2]
-				want := rgb{clampByte(r), clampByte(g), clampByte(b)}
-				ni := m.nearest(want)
+				want := pixels.RGB{R: pixels.ClampByte(r), G: pixels.ClampByte(g), B: pixels.ClampByte(b)}
+				ni := m.Nearest(want)
 				if o.Dither > 0 {
 					got := pal[ni]
 					s := float32(o.Dither)
-					er := clampErr((r - float32(got.r)) * s)
-					eg := clampErr((g - float32(got.g)) * s)
-					eb := clampErr((b - float32(got.b)) * s)
+					er := clampErr((r - float32(got.R)) * s)
+					eg := clampErr((g - float32(got.G)) * s)
+					eb := clampErr((b - float32(got.B)) * s)
 					spread(errCur, errNext, x, dir, er, eg, eb)
 				}
 				out := transparent

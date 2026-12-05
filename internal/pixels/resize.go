@@ -1,4 +1,4 @@
-package gifs
+package pixels
 
 import (
 	"image"
@@ -49,17 +49,17 @@ func makeWeights(src, dst int) weights {
 	return ws
 }
 
-type resizer struct {
+type Resizer struct {
 	sw, sh, dw, dh int
 	wx, wy         weights
 	tmp            []float32
 }
 
-func newResizer(sw, sh, dw, dh int) *resizer {
-	return &resizer{sw: sw, sh: sh, dw: dw, dh: dh, wx: makeWeights(sw, dw), wy: makeWeights(sh, dh), tmp: make([]float32, dw*sh*3)}
+func NewResizer(sw, sh, dw, dh int) *Resizer {
+	return &Resizer{sw: sw, sh: sh, dw: dw, dh: dh, wx: makeWeights(sw, dw), wy: makeWeights(sh, dh), tmp: make([]float32, dw*sh*3)}
 }
 
-func clampByte(v float32) uint8 {
+func ClampByte(v float32) uint8 {
 	if v <= 0 {
 		return 0
 	}
@@ -69,7 +69,7 @@ func clampByte(v float32) uint8 {
 	return uint8(v + 0.5)
 }
 
-func parallelRows(n int, fn func(y0, y1 int)) {
+func ParallelRows(n int, fn func(y0, y1 int)) {
 	workers := min(runtime.NumCPU(), max(1, n/16))
 	var wg sync.WaitGroup
 	chunk := (n + workers - 1) / workers
@@ -87,11 +87,11 @@ func parallelRows(n int, fn func(y0, y1 int)) {
 	wg.Wait()
 }
 
-func (r *resizer) apply(src *image.RGBA) *image.RGBA {
+func (r *Resizer) Apply(src *image.RGBA) *image.RGBA {
 	if r.sw == r.dw && r.sh == r.dh {
 		return src
 	}
-	parallelRows(r.sh, func(ya, yb int) {
+	ParallelRows(r.sh, func(ya, yb int) {
 		for y := ya; y < yb; y++ {
 			row := src.Pix[y*src.Stride:]
 			for x := 0; x < r.dw; x++ {
@@ -109,7 +109,7 @@ func (r *resizer) apply(src *image.RGBA) *image.RGBA {
 		}
 	})
 	dst := image.NewRGBA(image.Rect(0, 0, r.dw, r.dh))
-	parallelRows(r.dh, func(ya, yb int) {
+	ParallelRows(r.dh, func(ya, yb int) {
 		acc := make([]float32, r.dw*3)
 		for y := ya; y < yb; y++ {
 			for i := range acc {
@@ -124,14 +124,14 @@ func (r *resizer) apply(src *image.RGBA) *image.RGBA {
 			}
 			out := dst.Pix[y*dst.Stride:]
 			for x := 0; x < r.dw; x++ {
-				out[x*4], out[x*4+1], out[x*4+2], out[x*4+3] = clampByte(acc[x*3]), clampByte(acc[x*3+1]), clampByte(acc[x*3+2]), 255
+				out[x*4], out[x*4+1], out[x*4+2], out[x*4+3] = ClampByte(acc[x*3]), ClampByte(acc[x*3+1]), ClampByte(acc[x*3+2]), 255
 			}
 		}
 	})
 	return dst
 }
 
-func fitBox(w, h, box int) (int, int) {
+func FitBox(w, h, box int) (int, int) {
 	if box <= 0 || (w <= box && h <= box) {
 		return w, h
 	}
@@ -139,7 +139,7 @@ func fitBox(w, h, box int) (int, int) {
 	return max(1, int(math.Round(float64(w)*s))), max(1, int(math.Round(float64(h)*s)))
 }
 
-func scaleWidth(w, h, width int) (int, int) {
+func ScaleWidth(w, h, width int) (int, int) {
 	if width >= w {
 		return w, h
 	}
