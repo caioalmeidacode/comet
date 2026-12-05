@@ -8,38 +8,89 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"strings"
 )
 
 type pt struct{ x, y float64 }
 
-type layer struct {
-	cover func(p pt) bool
-	alpha func(p pt) float64
-	gray  float64
+var (
+	frontTL = pt{78, 30}
+	frontTR = pt{200, 62}
+	frontBR = pt{200, 204}
+	frontBL = pt{78, 228}
+	backTL  = pt{56, 42}
+	backBL  = pt{56, 218}
+	front   = []pt{frontTL, frontTR, frontBR, frontBL}
+	side    = []pt{backTL, frontTL, frontBL, backBL}
+	hull    = []pt{backTL, frontTL, frontTR, frontBR, frontBL, backBL}
+	impact  = pt{0.6, 0.36}
+	cracks  = []struct{ t, bend float64 }{{0.18, 0.04}, {0.78, -0.05}, {1.3, 0.03}, {1.78, -0.04}, {2.3, 0.05}, {2.72, -0.03}, {3.22, 0.04}, {3.72, -0.05}}
+)
+
+func lerp(a, b pt, t float64) pt { return pt{a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t} }
+
+func onFront(u, v float64) pt { return lerp(lerp(frontTL, frontTR, u), lerp(frontBL, frontBR, u), v) }
+
+func onGlass(p pt) pt { return onFront(0.13+p.x*0.74, 0.1+p.y*0.8) }
+
+func edge(t float64) pt {
+	switch {
+	case t < 1:
+		return pt{t, 0}
+	case t < 2:
+		return pt{1, t - 1}
+	case t < 3:
+		return pt{3 - t, 1}
+	}
+	return pt{0, 4 - t}
 }
 
-const (
-	cx, cy = 128.0, 134.0
-	side   = 80.0
-)
+func crackPath(i int) []pt {
+	c := cracks[i]
+	end := edge(c.t)
+	dx, dy := end.x-impact.x, end.y-impact.y
+	nx, ny := -dy, dx
+	out := []pt{impact}
+	for k, f := range []float64{0.3, 0.62} {
+		s := c.bend
+		if k == 1 {
+			s = -c.bend * 0.6
+		}
+		out = append(out, pt{impact.x + dx*f + nx*s, impact.y + dy*f + ny*s})
+	}
+	return append(out, end)
+}
 
-var (
-	k     = side * math.Cos(math.Pi/6)
-	top   = pt{cx, cy - side}
-	ul    = pt{cx - k, cy - side/2}
-	ur    = pt{cx + k, cy - side/2}
-	mid   = pt{cx, cy}
-	ll    = pt{cx - k, cy + side/2}
-	lr    = pt{cx + k, cy + side/2}
-	bot   = pt{cx, cy + side}
-	faceT = []pt{top, ur, mid, ul}
-	faceL = []pt{ul, mid, bot, ll}
-	faceR = []pt{mid, ur, lr, bot}
-	hull  = []pt{top, ur, lr, bot, ll, ul}
-	glint = []pt{{40, 150}, {150, 40}, {176, 40}, {66, 150}}
-	thin  = []pt{{78, 172}, {188, 62}, {196, 62}, {86, 172}}
-)
+func toScreen(uv []pt) []pt {
+	out := make([]pt, len(uv))
+	for i, p := range uv {
+		out[i] = onGlass(p)
+	}
+	return out
+}
+
+func shard(i int) []pt {
+	a, b := crackPath(i), crackPath((i+1)%len(cracks))
+	poly := append([]pt(nil), a...)
+	t0, t1 := cracks[i].t, cracks[(i+1)%len(cracks)].t
+	if t1 < t0 {
+		t1 += 4
+	}
+	for c := math.Floor(t0) + 1; c < t1; c++ {
+		poly = append(poly, edge(math.Mod(c, 4)))
+	}
+	for k := len(b) - 1; k >= 1; k-- {
+		poly = append(poly, b[k])
+	}
+	return toScreen(poly)
+}
+
+func web() []pt {
+	var ring []pt
+	for i := range cracks {
+		ring = append(ring, crackPath(i)[1])
+	}
+	return toScreen(ring)
+}
 
 func inPoly(p pt, poly []pt) bool {
 	in := false
@@ -58,26 +109,23 @@ func segDist(p, a, b pt) float64 {
 	return math.Hypot(p.x-a.x-t*dx, p.y-a.y-t*dy)
 }
 
-func onPoly(p pt, poly []pt, w float64) bool {
-	for i := range poly {
-		if segDist(p, poly[i], poly[(i+1)%len(poly)]) <= w/2 {
+func onLine(p pt, line []pt, w float64, closed bool) bool {
+	n := len(line) - 1
+	if closed {
+		n++
+	}
+	for i := 0; i < n; i++ {
+		if segDist(p, line[i], line[(i+1)%len(line)]) <= w/2 {
 			return true
 		}
 	}
 	return false
 }
 
-func inset(poly []pt, f float64) []pt {
-	var c pt
-	for _, p := range poly {
-		c.x += p.x / float64(len(poly))
-		c.y += p.y / float64(len(poly))
-	}
-	out := make([]pt, len(poly))
-	for i, p := range poly {
-		out[i] = pt{c.x + (p.x-c.x)*(1-f), c.y + (p.y-c.y)*(1-f)}
-	}
-	return out
+type paint struct {
+	cover func(p pt) bool
+	alpha func(p pt) float64
+	gray  float64
 }
 
 func flat(a float64) func(pt) float64 { return func(pt) float64 { return a } }
@@ -90,35 +138,60 @@ func ramp(a0, a1 float64, from, to pt) func(pt) float64 {
 	}
 }
 
-func layers() []layer {
-	inner := func(a, b pt) func(pt) bool { return func(p pt) bool { return segDist(p, a, b) <= 2 } }
-	return []layer{
+func paints() []paint {
+	glass := toScreen([]pt{{0, 0}, {1, 0}, {1, 1}, {0, 1}})
+	bevel := []pt{onFront(0.065, 0.05), onFront(0.935, 0.05), onFront(0.935, 0.95), onFront(0.065, 0.95)}
+	inGlass := func(p pt) bool { return inPoly(p, glass) }
+	band := func(off, w float64) func(pt) bool {
+		return func(p pt) bool {
+			d := (p.x + p.y*0.7 - 230) / 1.22
+			return inGlass(p) && d >= off && d <= off+w
+		}
+	}
+	ps := []paint{
 		{func(pt) bool { return true }, flat(1), 0.03},
 		{func(p pt) bool { return p.x < 3.072 || p.y < 3.072 || p.x > 252.928 || p.y > 252.928 }, flat(0.12), 1},
-		{func(p pt) bool { return inPoly(p, faceT) }, ramp(0.55, 0.22, ul, ur), 1},
-		{func(p pt) bool { return inPoly(p, faceL) }, ramp(0.24, 0.1, ul, bot), 1},
-		{func(p pt) bool { return inPoly(p, faceR) }, ramp(0.1, 0.03, mid, lr), 1},
-		{func(p pt) bool { return onPoly(p, inset(faceT, 0.2), 2) }, flat(0.3), 1},
-		{func(p pt) bool { return onPoly(p, inset(faceL, 0.2), 2) }, flat(0.22), 1},
-		{func(p pt) bool { return onPoly(p, inset(faceR, 0.2), 2) }, flat(0.14), 1},
-		{func(p pt) bool { return inPoly(p, hull) && inPoly(p, glint) }, flat(0.4), 1},
-		{func(p pt) bool { return inPoly(p, hull) && inPoly(p, thin) }, flat(0.26), 1},
-		{inner(mid, ul), flat(0.75), 1},
-		{inner(mid, ur), flat(0.55), 1},
-		{inner(mid, bot), flat(0.55), 1},
-		{func(p pt) bool { return onPoly(p, hull, 7) }, flat(1), 1},
+		{func(p pt) bool { return inPoly(p, side) }, ramp(0.34, 0.14, backTL, backBL), 1},
+		{func(p pt) bool { return inPoly(p, front) }, flat(1), 0},
+		{func(p pt) bool { return inPoly(p, front) }, ramp(0.3, 0.08, frontTL, frontBR), 1},
+		{func(p pt) bool { return onLine(p, bevel, 2, true) }, ramp(0.45, 0.15, frontTL, frontBR), 1},
+		{func(p pt) bool { return inGlass(p) }, flat(1), 0.02},
+		{func(p pt) bool { return inGlass(p) }, ramp(0.42, 0.06, glass[0], glass[2]), 1},
 	}
+	shades := []float64{0.16, 0, 0.09, 0.03, 0.2, 0, 0.12, 0.05}
+	for i := range cracks {
+		poly := shard(i)
+		ps = append(ps, paint{func(p pt) bool { return inPoly(p, poly) }, flat(shades[i]), 1})
+	}
+	ps = append(ps,
+		paint{band(-40, 14), flat(0.3), 1},
+		paint{band(-20, 5), flat(0.22), 1},
+	)
+	for i := range cracks {
+		line := toScreen(crackPath(i))
+		ps = append(ps, paint{func(p pt) bool { return inGlass(p) && onLine(p, line, 2, false) }, flat(0.9), 1})
+	}
+	ring := web()
+	center := onGlass(impact)
+	ps = append(ps,
+		paint{func(p pt) bool { return onLine(p, ring, 1.5, true) }, flat(0.7), 1},
+		paint{func(p pt) bool { return math.Hypot(p.x-center.x, p.y-center.y) <= 4 }, flat(1), 1},
+		paint{func(p pt) bool { return onLine(p, glass, 3.4, true) }, flat(1), 1},
+		paint{func(p pt) bool { return segDist(p, frontTL, frontBL) <= 2.2 }, flat(0.85), 1},
+		paint{func(p pt) bool { return onLine(p, hull, 6.5, true) }, flat(1), 1},
+	)
+	return ps
 }
 
 func render(size int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	ls := layers()
+	ps := paints()
 	const ss = 6
 	scale := 256 / float64(size)
 	for y := 0; y < size; y++ {
 		for x := 0; x < size; x++ {
 			var g, a float64
-			for _, l := range ls {
+			for _, l := range ps {
 				var cov float64
 				for sy := 0; sy < ss; sy++ {
 					for sx := 0; sx < ss; sx++ {
@@ -165,49 +238,6 @@ func ico(sizes []int) []byte {
 	return append(head.Bytes(), body.Bytes()...)
 }
 
-func f(v float64) string {
-	return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.2f", v), "0"), ".")
-}
-
-func points(poly []pt) string {
-	var s []string
-	for _, p := range poly {
-		s = append(s, f(p.x)+","+f(p.y))
-	}
-	return strings.Join(s, " ")
-}
-
-func svg() string {
-	var b strings.Builder
-	grad := func(id string, a0, a1 float64, from, to pt) {
-		fmt.Fprintf(&b, `<linearGradient id="%s" gradientUnits="userSpaceOnUse" x1="%s" y1="%s" x2="%s" y2="%s"><stop offset="0" stop-color="#fff" stop-opacity="%s"/><stop offset="1" stop-color="#fff" stop-opacity="%s"/></linearGradient>`,
-			id, f(from.x), f(from.y), f(to.x), f(to.y), f(a0), f(a1))
-	}
-	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><defs>`)
-	grad("t", 0.55, 0.22, ul, ur)
-	grad("l", 0.24, 0.1, ul, bot)
-	grad("r", 0.1, 0.03, mid, lr)
-	fmt.Fprintf(&b, `<clipPath id="c"><polygon points="%s"/></clipPath></defs>`, points(hull))
-	b.WriteString(`<rect width="256" height="256" fill="#080808"/><rect x="1.536" y="1.536" width="252.928" height="252.928" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="3.072"/>`)
-	for _, face := range []struct {
-		poly  []pt
-		id    string
-		inner float64
-	}{{faceT, "t", 0.3}, {faceL, "l", 0.22}, {faceR, "r", 0.14}} {
-		fmt.Fprintf(&b, `<polygon points="%s" fill="url(#%s)"/>`, points(face.poly), face.id)
-		fmt.Fprintf(&b, `<polygon points="%s" fill="none" stroke="#fff" stroke-opacity="%s" stroke-width="2"/>`, points(inset(face.poly, 0.2)), f(face.inner))
-	}
-	fmt.Fprintf(&b, `<g clip-path="url(#c)"><polygon points="%s" fill="#fff" fill-opacity="0.4"/><polygon points="%s" fill="#fff" fill-opacity="0.26"/></g>`, points(glint), points(thin))
-	for _, e := range []struct {
-		to pt
-		a  float64
-	}{{ul, 0.75}, {ur, 0.55}, {bot, 0.55}} {
-		fmt.Fprintf(&b, `<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#fff" stroke-opacity="%s" stroke-width="4" stroke-linecap="round"/>`, f(mid.x), f(mid.y), f(e.to.x), f(e.to.y), f(e.a))
-	}
-	fmt.Fprintf(&b, `<polygon points="%s" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg>`, points(hull))
-	return b.String()
-}
-
 func must(err error) {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -216,11 +246,11 @@ func must(err error) {
 }
 
 func main() {
-	must(os.WriteFile("assets/icon.svg", []byte(svg()), 0o644))
+	must(os.WriteFile("assets/icon.png", pngBytes(render(512)), 0o644))
 	must(os.WriteFile("assets/lookingglass.ico", ico([]int{16, 20, 24, 32, 40, 48, 64, 96, 128, 256}), 0o644))
 	must(os.WriteFile("web/img/favicon.ico", ico([]int{16, 24, 32, 48, 64}), 0o644))
 	for _, s := range []int{16, 32, 48, 96, 256} {
 		must(os.WriteFile(fmt.Sprintf("web/img/icon-%d.png", s), pngBytes(render(s)), 0o644))
 	}
-	fmt.Println("icon: assets/icon.svg, assets/lookingglass.ico, web/img")
+	fmt.Println("icon: assets/icon.png, assets/lookingglass.ico, web/img")
 }
