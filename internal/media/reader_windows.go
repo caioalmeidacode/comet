@@ -29,12 +29,17 @@ type Reader struct {
 var errNoMedia = errors.New("nenhuma faixa de áudio ou vídeo legível nesse arquivo")
 
 func Probe(path string) (Info, error) {
-	r, err := Open(path, true, true)
-	if err != nil {
-		return Info{}, err
-	}
-	defer r.Close()
-	return r.info, nil
+	var info Info
+	err := Run(func() error {
+		r, err := Open(path, true, true)
+		if err != nil {
+			return err
+		}
+		info = r.info
+		r.Close()
+		return nil
+	})
+	return info, err
 }
 
 func Open(path string, video, audio bool) (*Reader, error) {
