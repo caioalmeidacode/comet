@@ -17,48 +17,19 @@ var (
 	frontTR = pt{200, 62}
 	frontBR = pt{200, 204}
 	frontBL = pt{78, 228}
-	backTL  = pt{56, 42}
-	backBL  = pt{56, 218}
+	backTL  = pt{67, 36}
+	backBL  = pt{67, 222}
 	front   = []pt{frontTL, frontTR, frontBR, frontBL}
 	side    = []pt{backTL, frontTL, frontBL, backBL}
 	hull    = []pt{backTL, frontTL, frontTR, frontBR, frontBL, backBL}
-	impact  = pt{0.6, 0.36}
-	cracks  = []struct{ t, bend float64 }{{0.18, 0.04}, {0.78, -0.05}, {1.3, 0.03}, {1.78, -0.04}, {2.3, 0.05}, {2.72, -0.03}, {3.22, 0.04}, {3.72, -0.05}}
+	window  = []pt{{0.12, 0.13}, {0.5, 0.08}, {0.56, 0.52}, {0.17, 0.58}}
 )
 
 func lerp(a, b pt, t float64) pt { return pt{a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t} }
 
 func onFront(u, v float64) pt { return lerp(lerp(frontTL, frontTR, u), lerp(frontBL, frontBR, u), v) }
 
-func onGlass(p pt) pt { return onFront(0.13+p.x*0.74, 0.1+p.y*0.8) }
-
-func edge(t float64) pt {
-	switch {
-	case t < 1:
-		return pt{t, 0}
-	case t < 2:
-		return pt{1, t - 1}
-	case t < 3:
-		return pt{3 - t, 1}
-	}
-	return pt{0, 4 - t}
-}
-
-func crackPath(i int) []pt {
-	c := cracks[i]
-	end := edge(c.t)
-	dx, dy := end.x-impact.x, end.y-impact.y
-	nx, ny := -dy, dx
-	out := []pt{impact}
-	for k, f := range []float64{0.3, 0.62} {
-		s := c.bend
-		if k == 1 {
-			s = -c.bend * 0.6
-		}
-		out = append(out, pt{impact.x + dx*f + nx*s, impact.y + dy*f + ny*s})
-	}
-	return append(out, end)
-}
+func onGlass(p pt) pt { return onFront(0.085+p.x*0.83, 0.065+p.y*0.87) }
 
 func toScreen(uv []pt) []pt {
 	out := make([]pt, len(uv))
@@ -66,30 +37,6 @@ func toScreen(uv []pt) []pt {
 		out[i] = onGlass(p)
 	}
 	return out
-}
-
-func shard(i int) []pt {
-	a, b := crackPath(i), crackPath((i+1)%len(cracks))
-	poly := append([]pt(nil), a...)
-	t0, t1 := cracks[i].t, cracks[(i+1)%len(cracks)].t
-	if t1 < t0 {
-		t1 += 4
-	}
-	for c := math.Floor(t0) + 1; c < t1; c++ {
-		poly = append(poly, edge(math.Mod(c, 4)))
-	}
-	for k := len(b) - 1; k >= 1; k-- {
-		poly = append(poly, b[k])
-	}
-	return toScreen(poly)
-}
-
-func web() []pt {
-	var ring []pt
-	for i := range cracks {
-		ring = append(ring, crackPath(i)[1])
-	}
-	return toScreen(ring)
 }
 
 func inPoly(p pt, poly []pt) bool {
@@ -140,7 +87,10 @@ func ramp(a0, a1 float64, from, to pt) func(pt) float64 {
 
 func paints() []paint {
 	glass := toScreen([]pt{{0, 0}, {1, 0}, {1, 1}, {0, 1}})
-	bevel := []pt{onFront(0.065, 0.05), onFront(0.935, 0.05), onFront(0.935, 0.95), onFront(0.065, 0.95)}
+	bevel := []pt{onFront(0.042, 0.03), onFront(0.958, 0.03), onFront(0.958, 0.97), onFront(0.042, 0.97)}
+	win := toScreen(window)
+	midV := toScreen([]pt{lerp(window[0], window[1], 0.5), lerp(window[3], window[2], 0.5)})
+	midH := toScreen([]pt{lerp(window[0], window[3], 0.5), lerp(window[1], window[2], 0.5)})
 	inGlass := func(p pt) bool { return inPoly(p, glass) }
 	band := func(off, w float64) func(pt) bool {
 		return func(p pt) bool {
@@ -148,39 +98,23 @@ func paints() []paint {
 			return inGlass(p) && d >= off && d <= off+w
 		}
 	}
-	ps := []paint{
+	return []paint{
 		{func(pt) bool { return true }, flat(1), 0.03},
 		{func(p pt) bool { return p.x < 3.072 || p.y < 3.072 || p.x > 252.928 || p.y > 252.928 }, flat(0.12), 1},
-		{func(p pt) bool { return inPoly(p, side) }, ramp(0.34, 0.14, backTL, backBL), 1},
+		{func(p pt) bool { return inPoly(p, side) }, ramp(0.36, 0.14, backTL, backBL), 1},
 		{func(p pt) bool { return inPoly(p, front) }, flat(1), 0},
 		{func(p pt) bool { return inPoly(p, front) }, ramp(0.3, 0.08, frontTL, frontBR), 1},
-		{func(p pt) bool { return onLine(p, bevel, 2, true) }, ramp(0.45, 0.15, frontTL, frontBR), 1},
+		{func(p pt) bool { return onLine(p, bevel, 1.6, true) }, ramp(0.4, 0.12, frontTL, frontBR), 1},
 		{func(p pt) bool { return inGlass(p) }, flat(1), 0.02},
-		{func(p pt) bool { return inGlass(p) }, ramp(0.42, 0.06, glass[0], glass[2]), 1},
+		{func(p pt) bool { return inGlass(p) }, ramp(0.34, 0.04, glass[0], glass[2]), 1},
+		{func(p pt) bool { return inPoly(p, win) }, ramp(0.62, 0.12, win[0], win[2]), 1},
+		{func(p pt) bool { return onLine(p, midV, 4, false) || onLine(p, midH, 4, false) }, flat(0.85), 0.03},
+		{band(-14, 18), flat(0.26), 1},
+		{band(12, 5), flat(0.2), 1},
+		{func(p pt) bool { return onLine(p, glass, 3, true) }, flat(1), 1},
+		{func(p pt) bool { return segDist(p, frontTL, frontBL) <= 1.8 }, flat(0.8), 1},
+		{func(p pt) bool { return onLine(p, hull, 5.5, true) }, flat(1), 1},
 	}
-	shades := []float64{0.16, 0, 0.09, 0.03, 0.2, 0, 0.12, 0.05}
-	for i := range cracks {
-		poly := shard(i)
-		ps = append(ps, paint{func(p pt) bool { return inPoly(p, poly) }, flat(shades[i]), 1})
-	}
-	ps = append(ps,
-		paint{band(-40, 14), flat(0.3), 1},
-		paint{band(-20, 5), flat(0.22), 1},
-	)
-	for i := range cracks {
-		line := toScreen(crackPath(i))
-		ps = append(ps, paint{func(p pt) bool { return inGlass(p) && onLine(p, line, 2, false) }, flat(0.9), 1})
-	}
-	ring := web()
-	center := onGlass(impact)
-	ps = append(ps,
-		paint{func(p pt) bool { return onLine(p, ring, 1.5, true) }, flat(0.7), 1},
-		paint{func(p pt) bool { return math.Hypot(p.x-center.x, p.y-center.y) <= 4 }, flat(1), 1},
-		paint{func(p pt) bool { return onLine(p, glass, 3.4, true) }, flat(1), 1},
-		paint{func(p pt) bool { return segDist(p, frontTL, frontBL) <= 2.2 }, flat(0.85), 1},
-		paint{func(p pt) bool { return onLine(p, hull, 6.5, true) }, flat(1), 1},
-	)
-	return ps
 }
 
 func render(size int) *image.NRGBA {
