@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"lookingglass/internal/server"
-	"lookingglass/internal/sound"
-	"lookingglass/internal/studio"
+	"mercury/internal/server"
+	"mercury/internal/sound"
+	"mercury/internal/studio"
 )
 
 func registerTracks(handle func(string, handler)) {

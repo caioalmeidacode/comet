@@ -43,7 +43,7 @@ const AudioEd = {
   },
 
   async pcm(from, to) {
-    const r = await fetch(`/api/audio/${this.t.id}/pcm?from=${from}&to=${to}`, { headers: { "X-Looking-Glass": TOKEN } });
+    const r = await fetch(`/api/audio/${this.t.id}/pcm?from=${from}&to=${to}`, { headers: { "X-Mercury": TOKEN } });
     if (!r.ok) throw new Error("Não foi possível ler o áudio.");
     const n = +r.headers.get("X-Frames"), v = +r.headers.get("X-Version");
     const all = new Float32Array(await r.arrayBuffer());

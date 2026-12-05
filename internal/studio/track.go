@@ -6,8 +6,8 @@ import (
 	"os"
 	"time"
 
-	"lookingglass/internal/media"
-	"lookingglass/internal/sound"
+	"mercury/internal/media"
+	"mercury/internal/sound"
 )
 
 type Track struct {

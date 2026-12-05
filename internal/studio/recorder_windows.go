@@ -10,7 +10,7 @@ import (
 	"time"
 	"unsafe"
 
-	"lookingglass/internal/gifs"
+	"mercury/internal/gifs"
 )
 
 type shot struct {

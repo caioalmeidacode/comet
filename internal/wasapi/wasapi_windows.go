@@ -11,7 +11,7 @@ import (
 	"time"
 	"unsafe"
 
-	"lookingglass/internal/com"
+	"mercury/internal/com"
 )
 
 type Capture struct {

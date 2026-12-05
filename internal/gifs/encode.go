@@ -6,7 +6,7 @@ import (
 	"io"
 	"math"
 
-	"lookingglass/internal/pixels"
+	"mercury/internal/pixels"
 )
 
 type Source interface {

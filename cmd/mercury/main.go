@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"lookingglass/internal/api"
-	"lookingglass/internal/server"
-	"lookingglass/internal/studio"
-	"lookingglass/web"
+	"mercury/internal/api"
+	"mercury/internal/server"
+	"mercury/internal/studio"
+	"mercury/web"
 )
 
 func main() {

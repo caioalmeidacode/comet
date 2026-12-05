@@ -13,7 +13,7 @@ import (
 	"os"
 	"sort"
 
-	"lookingglass/internal/pixels"
+	"mercury/internal/pixels"
 )
 
 type Info struct {

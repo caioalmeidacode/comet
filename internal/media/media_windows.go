@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"unsafe"
 
-	"lookingglass/internal/com"
+	"mercury/internal/com"
 )
 
 var (

@@ -8,10 +8,10 @@ import (
 	"sync"
 	"time"
 
-	"lookingglass/internal/media"
-	"lookingglass/internal/sound"
-	"lookingglass/internal/video"
-	"lookingglass/internal/wasapi"
+	"mercury/internal/media"
+	"mercury/internal/sound"
+	"mercury/internal/video"
+	"mercury/internal/wasapi"
 )
 
 type vframe struct {

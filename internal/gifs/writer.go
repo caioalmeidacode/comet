@@ -6,7 +6,7 @@ import (
 	"encoding/binary"
 	"io"
 
-	"lookingglass/internal/pixels"
+	"mercury/internal/pixels"
 )
 
 type writer struct {

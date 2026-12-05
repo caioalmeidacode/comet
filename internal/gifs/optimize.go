@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"lookingglass/internal/pixels"
+	"mercury/internal/pixels"
 )
 
 type OptimizeOptions struct {

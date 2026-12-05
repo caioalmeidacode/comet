@@ -1,6 +1,6 @@
 package video
 
-import "lookingglass/internal/pixels"
+import "mercury/internal/pixels"
 
 const (
 	yr, yg, yb = 47, 157, 16

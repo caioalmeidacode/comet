@@ -8,10 +8,10 @@ import (
 	"strings"
 	"sync"
 
-	"lookingglass/internal/gifs"
-	"lookingglass/internal/images"
-	"lookingglass/internal/media"
-	"lookingglass/internal/studio"
+	"mercury/internal/gifs"
+	"mercury/internal/images"
+	"mercury/internal/media"
+	"mercury/internal/studio"
 )
 
 type File struct {

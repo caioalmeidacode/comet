@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"lookingglass/internal/gifs"
-	"lookingglass/internal/images"
-	"lookingglass/internal/video"
+	"mercury/internal/gifs"
+	"mercury/internal/images"
+	"mercury/internal/video"
 )
 
 type OptimizeRequest struct {

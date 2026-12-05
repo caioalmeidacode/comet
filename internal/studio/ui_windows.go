@@ -53,7 +53,7 @@ func onUI(f func()) {
 func guard(where string) {
 	if r := recover(); r != nil {
 		closeSession()
-		notify("Looking Glass", "Algo deu errado em "+where+". A gravação foi encerrada com segurança.")
+		notify("Mercury", "Algo deu errado em "+where+". A gravação foi encerrada com segurança.")
 	}
 }
 
@@ -61,12 +61,12 @@ func RunPlatform(open, quit func()) {
 	openUI, quitApp = open, quit
 	runtime.LockOSThread()
 	procSetProcessDpiAwarenessCtx.Call(^uintptr(3))
-	registerClass("LookingGlassMain", mainProcCB, 0)
+	registerClass("MercuryMain", mainProcCB, 0)
 	registerPickerClass()
 	registerSessionClasses()
-	mainHwnd, _, _ = procCreateWindowExW.Call(0, ptrOf(utf16Ptr("LookingGlassMain")), ptrOf(utf16Ptr("Looking Glass")), 0, 0, 0, 0, 0, 0, 0, moduleHandle(), 0)
+	mainHwnd, _, _ = procCreateWindowExW.Call(0, ptrOf(utf16Ptr("MercuryMain")), ptrOf(utf16Ptr("Mercury")), 0, 0, 0, 0, 0, 0, 0, moduleHandle(), 0)
 	if mainHwnd == 0 {
-		Fatal("Não foi possível iniciar a interface nativa do Looking Glass.")
+		Fatal("Não foi possível iniciar a interface nativa do Mercury.")
 	}
 	taskbarMsg, _, _ = procRegisterWindowMessageW.Call(ptrOf(utf16Ptr("TaskbarCreated")))
 	if r, _, _ := procRegisterHotKey.Call(mainHwnd, hotkeyID, modControl|modShift|modNoRepeat, vkG); r == 0 {
@@ -194,7 +194,7 @@ func addTray() {
 	d := trayData()
 	d.uFlags = nifMessage | nifIcon | nifTip
 	d.hIcon = appIcon(metric(smCxSmIcon), metric(smCySmIcon))
-	copyUTF16(d.szTip[:], "Looking Glass — "+HotkeyLabel+" grava, Print Screen captura")
+	copyUTF16(d.szTip[:], "Mercury — "+HotkeyLabel+" grava, Print Screen captura")
 	if r, _, _ := procShellNotifyIconW.Call(nimAdd, ptrOf(&d)); r != 0 {
 		trayAdded = true
 	}
@@ -239,7 +239,7 @@ func trayMenu(hwnd uintptr) {
 		procAppendMenuW.Call(m, mfString, menuCapture, ptrOf(utf16Ptr("Nova gravação\t"+HotkeyLabel)))
 		procAppendMenuW.Call(m, mfString, menuShot, ptrOf(utf16Ptr("Print\tPrint Screen")))
 	}
-	procAppendMenuW.Call(m, mfString, menuOpen, ptrOf(utf16Ptr("Abrir Looking Glass")))
+	procAppendMenuW.Call(m, mfString, menuOpen, ptrOf(utf16Ptr("Abrir Mercury")))
 	procAppendMenuW.Call(m, mfString, menuFolder, ptrOf(utf16Ptr("Abrir pasta dos arquivos")))
 	procAppendMenuW.Call(m, mfSeparator, 0, 0)
 	procAppendMenuW.Call(m, mfString, menuQuit, ptrOf(utf16Ptr("Sair")))

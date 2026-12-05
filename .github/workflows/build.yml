@@ -13,5 +13,5 @@ jobs:
       - run: sh build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Looking Glass
-          path: dist/LookingGlass.exe
+          name: Mercury
+          path: dist/Mercury.exe

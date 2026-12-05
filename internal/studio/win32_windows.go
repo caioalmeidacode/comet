@@ -375,7 +375,7 @@ func registerClass(name string, proc uintptr, cursor uintptr) {
 }
 
 func createWindow(exStyle uintptr, class string, x, y, w, h int32) uintptr {
-	hwnd, _, _ := procCreateWindowExW.Call(exStyle, ptrOf(utf16Ptr(class)), ptrOf(utf16Ptr("Looking Glass")), wsPopup,
+	hwnd, _, _ := procCreateWindowExW.Call(exStyle, ptrOf(utf16Ptr(class)), ptrOf(utf16Ptr("Mercury")), wsPopup,
 		uintptr(x), uintptr(y), uintptr(w), uintptr(h), 0, 0, moduleHandle(), 0)
 	return hwnd
 }
