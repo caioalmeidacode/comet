@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"image"
-	"image/color"
 	"image/png"
 	"math"
 	"os"
@@ -15,27 +14,32 @@ import (
 type pt struct{ x, y float64 }
 
 type layer struct {
-	cover func(x, y float64) bool
-	c     color.NRGBA
+	cover func(p pt) bool
+	alpha func(p pt) float64
+	gray  float64
 }
 
-var (
-	bodyC  = pt{128, 150}
-	bodyR  = 86.0
-	stroke = 9.0
-	crown  = []pt{{98, 82}, {100, 40}, {114, 58}, {128, 30}, {142, 58}, {156, 40}, {158, 82}}
-	seedC  = pt{128, 154}
-	seedR  = 44.0
-	seedA  = []float64{0.95, 0.78, 0.6, 0.45, 0.34, 0.26}
+const (
+	cx, cy = 128.0, 134.0
+	side   = 80.0
 )
 
-func white(a float64) color.NRGBA { return color.NRGBA{255, 255, 255, uint8(math.Round(a * 255))} }
-
-func segDist(p, a, b pt) float64 {
-	dx, dy := b.x-a.x, b.y-a.y
-	t := math.Max(0, math.Min(1, ((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)))
-	return math.Hypot(p.x-a.x-t*dx, p.y-a.y-t*dy)
-}
+var (
+	k     = side * math.Cos(math.Pi/6)
+	top   = pt{cx, cy - side}
+	ul    = pt{cx - k, cy - side/2}
+	ur    = pt{cx + k, cy - side/2}
+	mid   = pt{cx, cy}
+	ll    = pt{cx - k, cy + side/2}
+	lr    = pt{cx + k, cy + side/2}
+	bot   = pt{cx, cy + side}
+	faceT = []pt{top, ur, mid, ul}
+	faceL = []pt{ul, mid, bot, ll}
+	faceR = []pt{mid, ur, lr, bot}
+	hull  = []pt{top, ur, lr, bot, ll, ul}
+	glint = []pt{{40, 150}, {150, 40}, {176, 40}, {66, 150}}
+	thin  = []pt{{78, 172}, {188, 62}, {196, 62}, {86, 172}}
+)
 
 func inPoly(p pt, poly []pt) bool {
 	in := false
@@ -48,7 +52,13 @@ func inPoly(p pt, poly []pt) bool {
 	return in
 }
 
-func polyStroke(p pt, poly []pt, w float64) bool {
+func segDist(p, a, b pt) float64 {
+	dx, dy := b.x-a.x, b.y-a.y
+	t := math.Max(0, math.Min(1, ((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)))
+	return math.Hypot(p.x-a.x-t*dx, p.y-a.y-t*dy)
+}
+
+func onPoly(p pt, poly []pt, w float64) bool {
 	for i := range poly {
 		if segDist(p, poly[i], poly[(i+1)%len(poly)]) <= w/2 {
 			return true
@@ -57,49 +67,47 @@ func polyStroke(p pt, poly []pt, w float64) bool {
 	return false
 }
 
-func seed(i int) (pt, float64) {
-	a := -math.Pi/2 + float64(i)*math.Pi/3
-	return pt{seedC.x + seedR*math.Cos(a), seedC.y + seedR*math.Sin(a)}, a
+func inset(poly []pt, f float64) []pt {
+	var c pt
+	for _, p := range poly {
+		c.x += p.x / float64(len(poly))
+		c.y += p.y / float64(len(poly))
+	}
+	out := make([]pt, len(poly))
+	for i, p := range poly {
+		out[i] = pt{c.x + (p.x-c.x)*(1-f), c.y + (p.y-c.y)*(1-f)}
+	}
+	return out
 }
 
-func inSeed(p pt, i int, grow float64) bool {
-	c, a := seed(i)
-	dx, dy := p.x-c.x, p.y-c.y
-	u := dx*math.Cos(a) + dy*math.Sin(a)
-	v := -dx*math.Sin(a) + dy*math.Cos(a)
-	rx, ry := 19+grow, 13+grow
-	if u < 0 {
-		rx = 14 + grow
+func flat(a float64) func(pt) float64 { return func(pt) float64 { return a } }
+
+func ramp(a0, a1 float64, from, to pt) func(pt) float64 {
+	dx, dy := to.x-from.x, to.y-from.y
+	return func(p pt) float64 {
+		t := math.Max(0, math.Min(1, ((p.x-from.x)*dx+(p.y-from.y)*dy)/(dx*dx+dy*dy)))
+		return a0 + (a1-a0)*t
 	}
-	return (u*u)/(rx*rx)+(v*v)/(ry*ry) <= 1
 }
 
 func layers() []layer {
-	ls := []layer{
-		{func(x, y float64) bool { return true }, color.NRGBA{8, 8, 8, 255}},
-		{func(x, y float64) bool { return x < 3.072 || y < 3.072 || x > 252.928 || y > 252.928 }, white(0.12)},
-		{func(x, y float64) bool { return inPoly(pt{x, y}, crown) }, color.NRGBA{10, 10, 10, 255}},
-		{func(x, y float64) bool { return polyStroke(pt{x, y}, crown, stroke) }, white(1)},
-		{func(x, y float64) bool { return math.Hypot(x-bodyC.x, y-bodyC.y) <= bodyR }, color.NRGBA{12, 12, 12, 255}},
-		{func(x, y float64) bool { return math.Abs(math.Hypot(x-bodyC.x, y-bodyC.y)-bodyR) <= stroke/2 }, white(1)},
+	inner := func(a, b pt) func(pt) bool { return func(p pt) bool { return segDist(p, a, b) <= 2 } }
+	return []layer{
+		{func(pt) bool { return true }, flat(1), 0.03},
+		{func(p pt) bool { return p.x < 3.072 || p.y < 3.072 || p.x > 252.928 || p.y > 252.928 }, flat(0.12), 1},
+		{func(p pt) bool { return inPoly(p, faceT) }, ramp(0.55, 0.22, ul, ur), 1},
+		{func(p pt) bool { return inPoly(p, faceL) }, ramp(0.24, 0.1, ul, bot), 1},
+		{func(p pt) bool { return inPoly(p, faceR) }, ramp(0.1, 0.03, mid, lr), 1},
+		{func(p pt) bool { return onPoly(p, inset(faceT, 0.2), 2) }, flat(0.3), 1},
+		{func(p pt) bool { return onPoly(p, inset(faceL, 0.2), 2) }, flat(0.22), 1},
+		{func(p pt) bool { return onPoly(p, inset(faceR, 0.2), 2) }, flat(0.14), 1},
+		{func(p pt) bool { return inPoly(p, hull) && inPoly(p, glint) }, flat(0.4), 1},
+		{func(p pt) bool { return inPoly(p, hull) && inPoly(p, thin) }, flat(0.26), 1},
+		{inner(mid, ul), flat(0.75), 1},
+		{inner(mid, ur), flat(0.55), 1},
+		{inner(mid, bot), flat(0.55), 1},
+		{func(p pt) bool { return onPoly(p, hull, 7) }, flat(1), 1},
 	}
-	for i := range seedA {
-		k := i
-		ls = append(ls,
-			layer{func(x, y float64) bool { return inSeed(pt{x, y}, k, 0) }, white(seedA[k] * 0.92)},
-			layer{func(x, y float64) bool { return inSeed(pt{x, y}, k, 2.2) && !inSeed(pt{x, y}, k, -2.2) }, white(0.35 + seedA[k]*0.65)},
-		)
-	}
-	return ls
-}
-
-func over(dst [4]float64, c color.NRGBA, cov float64) [4]float64 {
-	a := float64(c.A) / 255 * cov
-	for k, v := range []uint8{c.R, c.G, c.B} {
-		dst[k] = dst[k]*(1-a) + float64(v)/255*a
-	}
-	dst[3] = dst[3]*(1-a) + a
-	return dst
 }
 
 func render(size int) *image.NRGBA {
@@ -109,22 +117,24 @@ func render(size int) *image.NRGBA {
 	scale := 256 / float64(size)
 	for y := 0; y < size; y++ {
 		for x := 0; x < size; x++ {
-			var px [4]float64
+			var g, a float64
 			for _, l := range ls {
-				hits := 0
+				var cov float64
 				for sy := 0; sy < ss; sy++ {
 					for sx := 0; sx < ss; sx++ {
-						if l.cover((float64(x)+(float64(sx)+0.5)/ss)*scale, (float64(y)+(float64(sy)+0.5)/ss)*scale) {
-							hits++
+						p := pt{(float64(x) + (float64(sx)+0.5)/ss) * scale, (float64(y) + (float64(sy)+0.5)/ss) * scale}
+						if l.cover(p) {
+							cov += l.alpha(p)
 						}
 					}
 				}
-				if hits > 0 {
-					px = over(px, l.c, float64(hits)/ss/ss)
-				}
+				cov /= ss * ss
+				g = g*(1-cov) + l.gray*cov
+				a = a*(1-cov) + cov
 			}
+			v := uint8(math.Round(g * 255))
 			o := img.PixOffset(x, y)
-			img.Pix[o], img.Pix[o+1], img.Pix[o+2], img.Pix[o+3] = uint8(px[0]*255+0.5), uint8(px[1]*255+0.5), uint8(px[2]*255+0.5), uint8(px[3]*255+0.5)
+			img.Pix[o], img.Pix[o+1], img.Pix[o+2], img.Pix[o+3] = v, v, v, uint8(math.Round(a*255))
 		}
 	}
 	return img
@@ -155,23 +165,46 @@ func ico(sizes []int) []byte {
 	return append(head.Bytes(), body.Bytes()...)
 }
 
+func f(v float64) string {
+	return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.2f", v), "0"), ".")
+}
+
+func points(poly []pt) string {
+	var s []string
+	for _, p := range poly {
+		s = append(s, f(p.x)+","+f(p.y))
+	}
+	return strings.Join(s, " ")
+}
+
 func svg() string {
 	var b strings.Builder
-	f := func(v float64) string { return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.2f", v), "0"), ".") }
-	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">`)
+	grad := func(id string, a0, a1 float64, from, to pt) {
+		fmt.Fprintf(&b, `<linearGradient id="%s" gradientUnits="userSpaceOnUse" x1="%s" y1="%s" x2="%s" y2="%s"><stop offset="0" stop-color="#fff" stop-opacity="%s"/><stop offset="1" stop-color="#fff" stop-opacity="%s"/></linearGradient>`,
+			id, f(from.x), f(from.y), f(to.x), f(to.y), f(a0), f(a1))
+	}
+	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><defs>`)
+	grad("t", 0.55, 0.22, ul, ur)
+	grad("l", 0.24, 0.1, ul, bot)
+	grad("r", 0.1, 0.03, mid, lr)
+	fmt.Fprintf(&b, `<clipPath id="c"><polygon points="%s"/></clipPath></defs>`, points(hull))
 	b.WriteString(`<rect width="256" height="256" fill="#080808"/><rect x="1.536" y="1.536" width="252.928" height="252.928" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="3.072"/>`)
-	var pts []string
-	for _, p := range crown {
-		pts = append(pts, f(p.x)+","+f(p.y))
+	for _, face := range []struct {
+		poly  []pt
+		id    string
+		inner float64
+	}{{faceT, "t", 0.3}, {faceL, "l", 0.22}, {faceR, "r", 0.14}} {
+		fmt.Fprintf(&b, `<polygon points="%s" fill="url(#%s)"/>`, points(face.poly), face.id)
+		fmt.Fprintf(&b, `<polygon points="%s" fill="none" stroke="#fff" stroke-opacity="%s" stroke-width="2"/>`, points(inset(face.poly, 0.2)), f(face.inner))
 	}
-	fmt.Fprintf(&b, `<polygon points="%s" fill="#0a0a0a" stroke="#fff" stroke-width="%s" stroke-linejoin="round"/>`, strings.Join(pts, " "), f(stroke))
-	fmt.Fprintf(&b, `<circle cx="%s" cy="%s" r="%s" fill="#0c0c0c" stroke="#fff" stroke-width="%s"/>`, f(bodyC.x), f(bodyC.y), f(bodyR), f(stroke))
-	for i, a := range seedA {
-		c, ang := seed(i)
-		fmt.Fprintf(&b, `<g transform="translate(%s %s) rotate(%s)"><path d="M19 0A19 13 0 0 1 0 13A14 13 0 0 1 -14 0A14 13 0 0 1 0 -13A19 13 0 0 1 19 0Z" fill="#fff" fill-opacity="%s" stroke="#fff" stroke-opacity="%s" stroke-width="4.4"/></g>`,
-			f(c.x), f(c.y), f(ang*180/math.Pi), f(a*0.92), f(0.35+a*0.65))
+	fmt.Fprintf(&b, `<g clip-path="url(#c)"><polygon points="%s" fill="#fff" fill-opacity="0.4"/><polygon points="%s" fill="#fff" fill-opacity="0.26"/></g>`, points(glint), points(thin))
+	for _, e := range []struct {
+		to pt
+		a  float64
+	}{{ul, 0.75}, {ur, 0.55}, {bot, 0.55}} {
+		fmt.Fprintf(&b, `<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#fff" stroke-opacity="%s" stroke-width="4" stroke-linecap="round"/>`, f(mid.x), f(mid.y), f(e.to.x), f(e.to.y), f(e.a))
 	}
-	b.WriteString(`</svg>`)
+	fmt.Fprintf(&b, `<polygon points="%s" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg>`, points(hull))
 	return b.String()
 }
 
@@ -184,10 +217,10 @@ func must(err error) {
 
 func main() {
 	must(os.WriteFile("assets/icon.svg", []byte(svg()), 0o644))
-	must(os.WriteFile("assets/persephone.ico", ico([]int{16, 20, 24, 32, 40, 48, 64, 96, 128, 256}), 0o644))
+	must(os.WriteFile("assets/lookingglass.ico", ico([]int{16, 20, 24, 32, 40, 48, 64, 96, 128, 256}), 0o644))
 	must(os.WriteFile("web/img/favicon.ico", ico([]int{16, 24, 32, 48, 64}), 0o644))
 	for _, s := range []int{16, 32, 48, 96, 256} {
 		must(os.WriteFile(fmt.Sprintf("web/img/icon-%d.png", s), pngBytes(render(s)), 0o644))
 	}
-	fmt.Println("icon: assets/icon.svg, assets/persephone.ico, web/img")
+	fmt.Println("icon: assets/icon.svg, assets/lookingglass.ico, web/img")
 }

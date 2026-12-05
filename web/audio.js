@@ -43,7 +43,7 @@ const AudioEd = {
   },
 
   async pcm(from, to) {
-    const r = await fetch(`/api/audio/${this.t.id}/pcm?from=${from}&to=${to}`, { headers: { "X-Persephone": TOKEN } });
+    const r = await fetch(`/api/audio/${this.t.id}/pcm?from=${from}&to=${to}`, { headers: { "X-Looking-Glass": TOKEN } });
     if (!r.ok) throw new Error("Não foi possível ler o áudio.");
     const n = +r.headers.get("X-Frames"), v = +r.headers.get("X-Version");
     const all = new Float32Array(await r.arrayBuffer());
@@ -200,7 +200,7 @@ const AudioEd = {
     const res = $("#a-result");
     if (res) {
       const l = this.last;
-      res.innerHTML = l && l.options ? `${svg("seed")}<span>${esc(l.note)}</span><span class="grow"></span><button class="btn sm" id="a-hear2">${svg("play")}Ouvir</button><button class="btn sm" id="a-next2" ${l.options > 1 ? "" : "disabled"}>${svg("refresh")}Outra opção</button>` : "";
+      res.innerHTML = l && l.options ? `${svg("shine")}<span>${esc(l.note)}</span><span class="grow"></span><button class="btn sm" id="a-hear2">${svg("play")}Ouvir</button><button class="btn sm" id="a-next2" ${l.options > 1 ? "" : "disabled"}>${svg("refresh")}Outra opção</button>` : "";
       res.hidden = !(l && l.options);
       const h2 = $("#a-hear2"); if (h2) h2.onclick = () => this.around(this.selRange());
       const n2 = $("#a-next2"); if (n2) n2.onclick = () => this.run("next");
@@ -342,7 +342,7 @@ view("audio", {
       <canvas id="mini" class="mini"></canvas>
       <div class="censor">
         <div class="cz">
-          <div class="cl">${svg("seed")}Censurar</div>
+          <div class="cl">${svg("shine")}Censurar</div>
           ${seg("cmode", [["fill", "Preencher"], ["remove", "Remover"], ["mute", "Silenciar"], ["bleep", "Bipe"]], a.mode)}
           <button class="btn primary" id="a-censor" data-need-sel>Censurar seleção</button>
           <button class="btn" id="a-hear" data-need-sel title="Toca 2,5 s antes e depois">${svg("play")}Ouvir em volta</button>
