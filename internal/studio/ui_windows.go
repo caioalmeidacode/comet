@@ -61,6 +61,8 @@ func RunPlatform(open, quit func()) {
 	openUI, quitApp = open, quit
 	runtime.LockOSThread()
 	procSetProcessDpiAwarenessCtx.Call(^uintptr(3))
+	adoptAppID()
+	startWindowWatch()
 	registerClass("CometMain", mainProcCB, 0)
 	registerPickerClass()
 	registerSessionClasses()

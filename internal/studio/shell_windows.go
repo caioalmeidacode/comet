@@ -194,23 +194,32 @@ func OpenWindow(root, url string) {
 		"--disable-sync",
 		"--disable-extensions",
 	).Start()
-	go fixWindowIcons()
+	startWindowWatch()
 }
+
+var windowWatch sync.Once
+
+func startWindowWatch() { windowWatch.Do(func() { go fixWindowIcons() }) }
 
 func fixWindowIcons() {
 	big := appIcon(metric(smCxIcon), metric(smCyIcon))
 	small := appIcon(metric(smCxSmIcon), metric(smCySmIcon))
-	if big == 0 {
-		return
-	}
-	for i := 0; i < 60; i++ {
+	for i := 0; ; i++ {
 		for _, hwnd := range appWindows() {
+			tagWindow(hwnd)
+			if big == 0 {
+				continue
+			}
 			if cur, _, _ := procSendMessageW.Call(hwnd, wmGetIcon, iconBig, 0); cur != big {
 				procSendMessageW.Call(hwnd, wmSetIcon, iconBig, big)
 				procSendMessageW.Call(hwnd, wmSetIcon, iconSmall, small)
 			}
 		}
-		time.Sleep(500 * time.Millisecond)
+		if i < 100 {
+			time.Sleep(50 * time.Millisecond)
+		} else {
+			time.Sleep(time.Second)
+		}
 	}
 }
 
