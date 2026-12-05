@@ -29,11 +29,11 @@ const S = {
 };
 
 const VIEWS = {};
-const ORDER = ["record", "shot", "optimize", "video", "audio", "library", "settings"];
+const ORDER = ["record", "shot", "download", "optimize", "video", "audio", "library", "settings"];
 function view(name, def) { VIEWS[name] = def; }
 
 const DITHER = [[0, "Nítido"], [0.55, "Equilibrado"], [0.85, "Degradês"]];
-const KIND = { capture: "GIF", video: "Vídeo", optimized: "Otimizado", png: "Print", shot: "Print", edited: "Editado", audio: "Áudio" };
+const KIND = { capture: "GIF", video: "Vídeo", optimized: "Otimizado", png: "Print", shot: "Print", edited: "Editado", audio: "Áudio", download: "Baixado" };
 const ACCEPT = {
   optimize: "image/gif,image/png,image/jpeg,.gif,.png,.jpg,.jpeg",
   video: "video/*,.mp4,.mov,.m4v,.mkv,.avi,.wmv,.webm",
@@ -229,7 +229,8 @@ function bindCards(root) {
 
 function stageText(j) {
   if (j.done) return j.error ? (j.error === "cancelado" ? "Cancelado" : j.error) : "Pronto";
-  return ({ queued: "Na fila", start: "Começando…", load: "Lendo…", search: "Procurando o melhor equilíbrio…", decode: "Lendo o vídeo…" }[j.stage]) || `Gerando  ${Math.round(j.progress * 100)}%`;
+  if (j.stage === "download") return `Baixando  ${Math.round(j.progress * 100)}%`;
+  return ({ queued: "Na fila", start: "Começando…", setup: "Preparando o downloader…", probe: "Conectando ao site…", convert: "Convertendo…", load: "Lendo…", search: "Procurando o melhor equilíbrio…", decode: "Lendo o vídeo…" }[j.stage]) || `Gerando  ${Math.round(j.progress * 100)}%`;
 }
 
 function jobRow(j) {
@@ -238,9 +239,9 @@ function jobRow(j) {
   return `<div class="job ${j.done ? (j.error ? "err" : "ok") : "run"}" data-job="${j.id}">
     <div class="jh"><span class="jn">${esc(j.name || "arquivo")}</span><span class="grow"></span>
       ${!j.done ? `<button class="btn sm ghost" data-cancel="${j.id}">Cancelar</button>` : it ? `<span class="chip ${j.fits ? "solid" : ""}">${j.fits ? (saved >= 1 ? `${nf(saved)}% menor` : "Pronto") : "Acima do limite"}</span>` : ""}</div>
-    ${!j.done ? `<div class="phase"><span class="dot live"></span><span class="st">${esc(stageText(j))}</span></div><div class="progress ${j.stage === "search" || j.stage === "queued" ? "indet" : ""}"><i style="--v:${j.progress}"></i></div>` : ""}
+    ${!j.done ? `<div class="phase"><span class="dot live"></span><span class="st">${esc(stageText(j))}</span></div><div class="progress ${["search", "queued", "setup", "probe", "convert"].includes(j.stage) ? "indet" : ""}"><i style="--v:${j.progress}"></i></div>` : ""}
     ${j.done && j.error ? `<div class="jerr">${svg("alert")}${esc(stageText(j))}</div>` : ""}
-    ${it ? `<div class="compare"><div><span>Antes</span>${bytes(j.before)}</div>${svg("arrow")}<div><span>${esc(it.name)}</span>${it.width ? `${it.width}×${it.height} · ` : ""}${bytes(it.bytes)}</div></div>
+    ${it ? `<div class="compare">${j.before ? `<div><span>Antes</span>${bytes(j.before)}</div>${svg("arrow")}` : ""}<div><span>${esc(it.name)}</span>${it.width ? `${it.width}×${it.height} · ` : ""}${bytes(it.bytes)}</div></div>
       ${j.note ? `<div class="note">${esc(j.note)}</div>` : ""}
       <div class="go-row"><button class="btn sm" data-res="copy" data-item="${it.id}">${svg("copy")}Copiar</button><button class="btn sm" data-res="reveal" data-item="${it.id}">${svg("folder")}Mostrar</button><button class="btn sm" data-res="view" data-item="${it.id}">${svg("external")}Ver</button></div>` : ""}
   </div>`;
@@ -460,6 +461,7 @@ function connect() {
       if (fresh && top && (top.kind === "capture" || top.kind === "video")) toast(`${top.name} salvo · ${bytes(top.bytes)}`);
     } else if (ev.type === "capture") onCapture(ev.data);
     else if (ev.type === "job") onJob(ev.data);
+    else if (ev.type === "setup") Dl.onSetup(ev.data);
     else if (ev.type === "jobs") { S.jobs = {}; ev.data.forEach(j => S.jobs[j.id] = j); render(true); }
   };
 }

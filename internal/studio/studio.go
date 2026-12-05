@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"comet/internal/events"
+	"comet/internal/fetch"
 	"comet/internal/gifs"
 )
 
@@ -54,14 +55,17 @@ type App struct {
 	capture CaptureState
 	jobs    map[string]*Job
 	queue   chan *Job
+	fetches chan *Job
 	tracks  map[string]*Track
+	Tools   *fetch.Tools
 }
 
 var Default *App
 
 func NewApp(root string) *App {
-	a := &App{root: root, Store: openStore(root), Lib: openLibrary(root), capture: CaptureState{Phase: "idle"}, jobs: map[string]*Job{}, queue: make(chan *Job, 512), tracks: map[string]*Track{}}
-	go a.work()
+	a := &App{root: root, Store: openStore(root), Lib: openLibrary(root), capture: CaptureState{Phase: "idle"}, jobs: map[string]*Job{}, queue: make(chan *Job, 512), fetches: make(chan *Job, 4096), tracks: map[string]*Track{}, Tools: fetch.New(filepath.Join(root, "tools"))}
+	go a.work(a.queue)
+	go a.work(a.fetches)
 	return a
 }
 
@@ -206,12 +210,14 @@ func (a *App) emitJob(j *Job, force bool) {
 	events.Default.Emit("job", &snap)
 }
 
-func (a *App) enqueue(j *Job) *Job {
+func (a *App) enqueue(j *Job) *Job { return a.enqueueOn(a.queue, j) }
+
+func (a *App) enqueueOn(q chan *Job, j *Job) *Job {
 	j.ID, j.Stage, j.stop, j.Created = RandomID(), "queued", &atomic.Bool{}, time.Now().UnixNano()
 	a.mu.Lock()
 	a.jobs[j.ID] = j
 	a.mu.Unlock()
-	a.queue <- j
+	q <- j
 	a.emitJob(j, true)
 	snap := *j
 	return &snap
@@ -226,8 +232,8 @@ func (j *Job) report(a *App, stage string, v float64) {
 
 func (j *Job) canceled() bool { return j.stop.Load() }
 
-func (a *App) work() {
-	for j := range a.queue {
+func (a *App) work(q chan *Job) {
+	for j := range q {
 		if j.canceled() {
 			a.finishJob(j, Item{}, fmt.Errorf("cancelado"))
 			continue

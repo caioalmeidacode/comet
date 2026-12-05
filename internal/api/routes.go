@@ -248,6 +248,7 @@ func Register(mux *http.ServeMux, token string) {
 	})
 
 	registerTracks(handle)
+	registerDownloads(handle)
 
 	handle("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
 		fl, isFlusher := w.(http.Flusher)

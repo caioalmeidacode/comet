@@ -1,6 +1,6 @@
 # Comet
 
-Screen capture and digital editing for Windows in one app: video and GIF recording, a Print Screen replacement, batch optimizing for GIFs and images, a video cutter and an audio editor with a seamless censor.
+Screen capture and digital editing for Windows in one app: video and GIF recording, a Print Screen replacement, a video and audio downloader, batch optimizing for GIFs and images, a video cutter and an audio editor with a seamless censor.
 
 ## Modules
 
@@ -8,6 +8,7 @@ Screen capture and digital editing for Windows in one app: video and GIF recordi
 | --- | --- |
 | Record | Frozen-screen region picker with window and monitor snapping; MP4 (H.264 + AAC, system sound and microphone mixed) or GIF; border and toolbar excluded from capture, pause, real system cursor, global hotkey |
 | Print | Takes over the Print Screen key: region, window or screen from a frozen frame, straight to the clipboard (DIB and PNG) and to the library |
+| Download | Video (MP4) or audio only (MP3) from a link, one item or any selection of a playlist; runs yt-dlp with FFmpeg and Deno, fetched on first use |
 | Optimize | Queue of GIFs, PNGs and JPEGs fitted under a size limit (MB) and a maximum side (px); output files get a random id |
 | Video | Trim, cut out spans, crop and scale; exports MP4 or GIF |
 | Audio | Waveform editor with undo: censor (fill, remove, mute, bleep), delete, keep, fades, gain, normalize; exports MP3, M4A or WAV |
@@ -40,6 +41,20 @@ Screen capture and digital editing for Windows in one app: video and GIF recordi
 | Overlay left on screen | Picker, border and toolbar are native windows of the process; a watchdog ends the process if the UI thread stops responding during a capture |
 | Audio drift | System and microphone packets are placed on the video timeline by their QPC timestamps and mixed; gaps become silence |
 | Panics | Recovered in every window procedure and job; the capture session closes cleanly |
+
+## Downloader
+
+| Component | Source | Use |
+| --- | --- | --- |
+| `yt-dlp.exe` | `yt-dlp/yt-dlp` latest release | Extraction and download; self-updates every 3 days |
+| `ffmpeg.exe`, `ffprobe.exe` | `yt-dlp/FFmpeg-Builds` latest win64 GPL build | Merging video and audio, MP3 conversion, metadata |
+| `deno.exe` | `denoland/deno` latest release | JavaScript runtime yt-dlp needs for YouTube |
+
+| Choice | yt-dlp arguments |
+| --- | --- |
+| Video | `-f bv*+ba/b -S res[:H],vcodec:h264,acodec:m4a --merge-output-format mp4` |
+| Audio | `-f bestaudio/best -x --audio-format mp3 --audio-quality <kbps>K`, resampled to 44.1 kHz |
+| Playlist item | `--playlist-items N` when the entry has no own URL, else the entry URL with `--no-playlist` |
 
 ## Requirements
 
@@ -89,7 +104,8 @@ go run tools/winres/main.go
 | --- | --- |
 | `%LOCALAPPDATA%\Comet\settings.json` | Settings |
 | `%LOCALAPPDATA%\Comet\library.json` | Library index |
-| `%LOCALAPPDATA%\Comet\temp\` | Frames of the current capture and uploads |
+| `%LOCALAPPDATA%\Comet\temp\` | Frames of the current capture, uploads and downloads in progress |
+| `%LOCALAPPDATA%\Comet\tools\` | yt-dlp, FFmpeg and Deno |
 | `Pictures\Comet` | Default output folder |
 
 Data from `%LOCALAPPDATA%\Mercury`, `Looking Glass`, `Persephone` or `Cyclicus` is adopted on first start. `COMET_DATA` overrides the data folder.
@@ -99,9 +115,10 @@ Data from `%LOCALAPPDATA%\Mercury`, `Looking Glass`, `Persephone` or `Cyclicus` 
 | Path | Purpose |
 | --- | --- |
 | `cmd/comet/` | Entry point: flags, wiring, window lifetime; Windows resources (`rsrc_windows_amd64.syso`) |
-| `internal/api/` | HTTP routes: state, files and uploads, jobs, audio tracks |
+| `internal/api/` | HTTP routes: state, files and uploads, jobs, audio tracks, downloads |
 | `internal/events/` | Event stream hub |
 | `internal/com/` | COM calls, GUIDs and errors |
+| `internal/fetch/` | Downloader tools (fetch, unpack, update) and the yt-dlp runs: link probing, format choice, progress |
 | `internal/media/` | Media Foundation source reader and sink writer (H.264, AAC, MP3); WAV reading elsewhere |
 | `internal/wasapi/` | System sound (loopback) and microphone capture, converted to 48 kHz stereo |
 | `internal/pixels/` | Palette building, color mapping and Lanczos resize shared by the encoders |
@@ -109,7 +126,7 @@ Data from `%LOCALAPPDATA%\Mercury`, `Looking Glass`, `Persephone` or `Cyclicus` 
 | `internal/images/` | PNG and JPEG optimizer |
 | `internal/video/` | NV12 conversion, cut and crop timeline, MP4 export and frame decoding for GIF |
 | `internal/sound/` | Clips, WAV, resampling, the timeline mixer and the editing project with the censor fill |
-| `internal/studio/` | Settings, library, job queue and audio tracks; on Windows the picker, capture session, recorders, Print Screen hook, clipboard, tray, hotkey and shell integration (`*_windows.go`), with stubs for other systems (`platform_other.go`) |
+| `internal/studio/` | Settings, library, job queues (encoding and downloads) and audio tracks; on Windows the picker, capture session, recorders, Print Screen hook, clipboard, tray, hotkey and shell integration (`*_windows.go`), with stubs for other systems (`platform_other.go`) |
 | `internal/server/` | Local listener, request decoding and JSON responses |
 | `web/` | Embedded interface: `app.js` with one file per editor |
 | `assets/` | Icon sources |
