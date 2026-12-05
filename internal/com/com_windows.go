@@ -37,7 +37,6 @@ var (
 
 const (
 	clsctxAll       = 0x17
-	rpcChangedMode  = 0x80010106
 	coinitMultiThrd = 0x0
 )
 
@@ -58,8 +57,7 @@ func Check(op string, hr uint32) error {
 }
 
 func Init() bool {
-	hr := Proc(procCoInitializeEx, 0, coinitMultiThrd)
-	return !Failed(hr) || hr == rpcChangedMode
+	return !Failed(Proc(procCoInitializeEx, 0, coinitMultiThrd))
 }
 
 func Uninit() { Proc(procCoUninitialize) }
