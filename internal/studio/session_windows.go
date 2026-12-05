@@ -4,10 +4,11 @@ package studio
 
 import (
 	"fmt"
-	"image"
 	"path/filepath"
 	"syscall"
 	"time"
+
+	"persephone/internal/gifs"
 )
 
 type button struct {
@@ -22,7 +23,10 @@ type captureSession struct {
 	border    uintptr
 	bar       uintptr
 	phase     string
+	format    string
 	rec       *recorder
+	sink      frameSink
+	vsink     *videoSink
 	buttons   []button
 	status    string
 	hover     int
@@ -69,7 +73,7 @@ func openSession(region rect, minimized bool) {
 	procShowWindow.Call(s.bar, swShow)
 	procSetForegroundWindow.Call(s.bar)
 	procSetTimer.Call(s.bar, 1, 250, 0)
-	Default.setCapture(CaptureState{Phase: "ready", Width: int(region.w()), Height: int(region.h())})
+	Default.setCapture(CaptureState{Phase: "ready", Format: Default.Store.Get().Format, Width: int(region.w()), Height: int(region.h())})
 }
 
 func (s *captureSession) px(v float64) int32 { return int32(v * dpiScale()) }
@@ -82,7 +86,8 @@ func clock(ms int) string {
 func (s *captureSession) layout() {
 	switch s.phase {
 	case "ready":
-		s.buttons = []button{{id: "rec", label: "●  Gravar", primary: true}, {id: "png", label: "PNG"}, {id: "redo", label: "Refazer"}, {id: "close", label: "✕"}}
+		def := Default.Store.Get().Format
+		s.buttons = []button{{id: "mp4", label: "●  Vídeo", primary: def != "gif"}, {id: "gif", label: "●  GIF", primary: def == "gif"}, {id: "png", label: "Print"}, {id: "redo", label: "Refazer"}, {id: "close", label: "✕"}}
 		s.status = fmt.Sprintf("%d × %d", s.region.w(), s.region.h())
 	case "recording", "paused":
 		pause := "Pausar"
@@ -92,6 +97,12 @@ func (s *captureSession) layout() {
 		s.buttons = []button{{id: "rec", label: "■  Parar", primary: true}, {id: "pause", label: pause}, {id: "close", label: "✕"}}
 		if s.rec != nil {
 			s.status = clock(s.rec.elapsed()) + "  ·  " + fmt.Sprint(s.rec.frames()) + " quadros"
+			if s.vsink != nil {
+				s.status = clock(s.rec.elapsed()) + "  ·  vídeo"
+				if s.vsink.audio {
+					s.status += " com som"
+				}
+			}
 			if s.phase == "paused" {
 				s.status = "Pausado  ·  " + clock(s.rec.elapsed())
 			}
@@ -197,29 +208,80 @@ func (s *captureSession) setPhase(p string) {
 	s.phase = p
 	s.layout()
 	procInvalidateRect.Call(s.border, 0, 0)
-	st := CaptureState{Phase: p, Width: int(s.region.w()), Height: int(s.region.h())}
+	st := s.state()
+	st.Phase = p
 	if s.rec != nil {
 		st.Elapsed, st.Frames = s.rec.elapsed(), s.rec.frames()
 	}
 	Default.setCapture(st)
 }
 
-func (s *captureSession) toggleRecord() {
+func (s *captureSession) state() CaptureState {
+	st := CaptureState{Phase: s.phase, Format: s.format, Width: int(s.region.w()), Height: int(s.region.h())}
+	if st.Format == "" {
+		st.Format = Default.Store.Get().Format
+	}
+	if s.rec != nil {
+		st.Elapsed, st.Frames = s.rec.elapsed(), s.rec.frames()
+	}
+	st.Audio = s.vsink != nil && s.vsink.audio
+	return st
+}
+
+func (s *captureSession) toggleRecord(format string) {
 	switch s.phase {
 	case "ready":
 		cfg := Default.Store.Get()
-		path := filepath.Join(Default.TempDir(), "rec-"+RandomID()+".bin")
-		rec, err := startRecorder(s.region, path, cfg.FPS, cfg.MaxSeconds*1000, cfg.Cursor)
-		if err != nil {
+		if format == "" {
+			format = cfg.Format
+		}
+		if err := s.begin(format, cfg); err != nil {
 			notify("Não foi possível gravar", err.Error())
 			closeSession()
 			return
 		}
-		s.rec = rec
 		s.setPhase("recording")
 	case "recording", "paused":
 		s.finish()
 	}
+}
+
+func (s *captureSession) begin(format string, cfg Settings) error {
+	w, h := s.region.w(), s.region.h()
+	s.format = format
+	if format == "gif" {
+		store, err := gifs.NewFrames(filepath.Join(Default.TempDir(), "rec-"+RandomID()+".bin"), int(w), int(h))
+		if err != nil {
+			return err
+		}
+		s.sink = gifSink{store}
+		rec, err := startRecorder(s.region, w, h, s.sink, min(cfg.FPS, 50), cfg.MaxSeconds*1000, cfg.Cursor)
+		if err != nil {
+			return err
+		}
+		s.rec = rec
+		return nil
+	}
+	dir, err := Default.outputDir()
+	if err != nil {
+		return err
+	}
+	ow, oh := videoSize(w, h)
+	path := uniquePath(dir, timestampName("Persephone", "mp4"))
+	vs, err := newVideoSink(path, ow, oh, cfg.FPS, cfg.VideoQuality, cfg.SystemAudio, cfg.Microphone)
+	if err != nil {
+		return err
+	}
+	if vs.warning != "" {
+		notify("Persephone", vs.warning)
+	}
+	s.sink, s.vsink = vs, vs
+	rec, err := startRecorder(s.region, ow, oh, vs, cfg.FPS, cfg.VideoMinutes*60_000, cfg.Cursor)
+	if err != nil {
+		return err
+	}
+	s.rec = rec
+	return nil
 }
 
 func (s *captureSession) finish() {
@@ -228,37 +290,48 @@ func (s *captureSession) finish() {
 	s.status = "Finalizando…"
 	s.layout()
 	go func() {
-		store, err := rec.stop()
-		if err == nil && store.Count() < 2 {
+		err := rec.stop()
+		if err == nil && rec.frames() < 2 {
 			err = fmt.Errorf("gravação curta demais")
 		}
 		if err != nil {
-			store.Remove()
+			s.sink.Remove()
 			onUI(func() {
 				notify("Gravação descartada", err.Error())
 				closeSession()
 			})
 			return
 		}
-		it, err := Default.saveRecording(store, func(v float64) {
-			onUI(func() {
-				if active == s {
-					s.status = fmt.Sprintf("Gerando GIF  %d%%", int(v*100))
-					s.layout()
-					st := Default.Capture()
-					st.Progress = v
-					Default.setCapture(st)
-				}
+		var it Item
+		if s.vsink != nil {
+			ms := rec.elapsed()
+			it = Default.addItem(Item{Kind: "video", Path: s.vsink.path, Width: s.vsink.w, Height: s.vsink.h, Frames: rec.frames(), Duration: ms})
+		} else {
+			store := s.sink.(gifSink).Frames
+			it, err = Default.saveRecording(store, func(v float64) {
+				onUI(func() {
+					if active == s {
+						s.status = fmt.Sprintf("Gerando GIF  %d%%", int(v*100))
+						s.layout()
+						st := Default.Capture()
+						st.Progress = v
+						Default.setCapture(st)
+					}
+				})
 			})
-		})
-		store.Remove()
+			store.Remove()
+		}
 		onUI(func() {
 			if err != nil {
-				notify("Falha ao gerar o GIF", err.Error())
+				notify("Falha ao salvar", err.Error())
 				closeSession()
 				return
 			}
-			notify("GIF salvo", fmt.Sprintf("%s · %s", it.Name, humanBytes(it.Bytes)))
+			title := "GIF salvo"
+			if s.vsink != nil {
+				title = "Vídeo salvo"
+			}
+			notify(title, fmt.Sprintf("%s · %s", it.Name, humanBytes(it.Bytes)))
 			if active == s {
 				s.status = "Salvo  ·  " + humanBytes(it.Bytes)
 				s.layout()
@@ -280,9 +353,15 @@ func (s *captureSession) togglePause() {
 	}
 	if s.phase == "recording" {
 		s.rec.setPaused(true)
+		if s.vsink != nil {
+			s.vsink.setPaused(true)
+		}
 		s.setPhase("paused")
 	} else if s.phase == "paused" {
 		s.rec.setPaused(false)
+		if s.vsink != nil {
+			s.vsink.setPaused(false)
+		}
 		s.setPhase("recording")
 	}
 }
@@ -293,25 +372,19 @@ func (s *captureSession) savePNG() {
 		notify("Persephone", "Não foi possível capturar a região.")
 		return
 	}
-	img := image.NewRGBA(image.Rect(0, 0, int(s.region.w()), int(s.region.h())))
-	src := c.pixels()
-	for i := 0; i < len(src); i += 4 {
-		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = src[i+2], src[i+1], src[i], 255
-	}
+	img := canvasImage(c, rect{0, 0, s.region.w(), s.region.h()})
 	c.free()
-	it, err := Default.savePNG(img)
-	if err != nil {
-		notify("Falha ao salvar o PNG", err.Error())
-	} else {
-		notify("PNG salvo", it.Name)
-	}
 	closeSession()
+	deliverShot(img)
 }
 
 func (s *captureSession) click(id string) {
 	switch id {
-	case "rec":
-		s.toggleRecord()
+	case "mp4", "gif", "rec":
+		if id == "rec" {
+			id = ""
+		}
+		s.toggleRecord(id)
 	case "pause":
 		s.togglePause()
 	case "png":
@@ -321,7 +394,7 @@ func (s *captureSession) click(id string) {
 		s.minimized = false
 		closeSession()
 		Default.setCapture(CaptureState{Phase: "picking"})
-		time.AfterFunc(150*time.Millisecond, func() { onUI(func() { openPicker(minimized) }) })
+		time.AfterFunc(150*time.Millisecond, func() { onUI(func() { openPicker(minimized, false) }) })
 	case "close":
 		closeSession()
 	}
@@ -335,9 +408,8 @@ func closeSession() {
 	active = nil
 	if s.rec != nil && s.phase != "encoding" {
 		go func() {
-			if store, _ := s.rec.stop(); store != nil {
-				store.Remove()
-			}
+			s.rec.stop()
+			s.sink.Remove()
 		}()
 	}
 	procKillTimer.Call(s.bar, 1)
@@ -360,7 +432,7 @@ func (s *captureSession) tick() {
 	s.pulse = !s.pulse
 	s.layout()
 	procInvalidateRect.Call(s.border, 0, 0)
-	Default.setCapture(CaptureState{Phase: s.phase, Elapsed: s.rec.elapsed(), Frames: s.rec.frames(), Width: int(s.region.w()), Height: int(s.region.h())})
+	Default.setCapture(s.state())
 }
 
 func borderWndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
@@ -450,7 +522,7 @@ func barWndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 		case vkEscape:
 			closeSession()
 		case vkReturn, vkSpace:
-			s.toggleRecord()
+			s.toggleRecord("")
 		}
 		return 0
 	case wmTimer:

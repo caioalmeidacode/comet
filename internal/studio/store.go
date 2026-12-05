@@ -10,21 +10,34 @@ import (
 
 type Settings struct {
 	OutputDir      string  `json:"outputDir"`
+	Format         string  `json:"format"`
 	FPS            int     `json:"fps"`
 	MaxSeconds     int     `json:"maxSeconds"`
 	Cursor         bool    `json:"cursor"`
 	Scale          int     `json:"scale"`
 	Dither         float64 `json:"dither"`
 	Delay          int     `json:"delay"`
+	SystemAudio    bool    `json:"systemAudio"`
+	Microphone     bool    `json:"microphone"`
+	VideoQuality   float64 `json:"videoQuality"`
+	VideoMinutes   int     `json:"videoMinutes"`
+	PrintKey       bool    `json:"printKey"`
+	ShotClipboard  bool    `json:"shotClipboard"`
+	ShotSave       bool    `json:"shotSave"`
 	OptimizeMB     float64 `json:"optimizeMB"`
 	OptimizePx     int     `json:"optimizePx"`
 	OptimizeDither float64 `json:"optimizeDither"`
+	ImageMB        float64 `json:"imageMB"`
+	ImagePx        int     `json:"imagePx"`
+	ImageFormat    string  `json:"imageFormat"`
+	AudioFormat    string  `json:"audioFormat"`
 }
 
 func defaultSettings() Settings {
 	return Settings{
-		OutputDir: defaultOutputDir(), FPS: 30, MaxSeconds: 120, Cursor: true, Scale: 100, Dither: 0.55,
-		OptimizeMB: 2, OptimizePx: 850, OptimizeDither: 0.55,
+		OutputDir: defaultOutputDir(), Format: "mp4", FPS: 30, MaxSeconds: 120, Cursor: true, Scale: 100, Dither: 0.55,
+		SystemAudio: true, VideoQuality: 0.12, VideoMinutes: 60, PrintKey: true, ShotClipboard: true, ShotSave: true,
+		OptimizeMB: 2, OptimizePx: 850, OptimizeDither: 0.55, ImageMB: 1, AudioFormat: "mp3",
 	}
 }
 
@@ -33,7 +46,25 @@ func (s *Settings) sanitize() {
 	if s.OutputDir == "" {
 		s.OutputDir = d.OutputDir
 	}
-	s.FPS = min(max(s.FPS, 5), 50)
+	if s.Format != "gif" {
+		s.Format = "mp4"
+	}
+	s.FPS = min(max(s.FPS, 5), 60)
+	if s.VideoQuality <= 0 {
+		s.VideoQuality = d.VideoQuality
+	}
+	s.VideoQuality = min(max(s.VideoQuality, 0.04), 0.4)
+	s.VideoMinutes = min(max(s.VideoMinutes, 1), 240)
+	if s.ImageMB < 0 {
+		s.ImageMB = 0
+	}
+	s.ImagePx = min(max(s.ImagePx, 0), 16384)
+	if s.ImageFormat != "png" && s.ImageFormat != "jpeg" {
+		s.ImageFormat = ""
+	}
+	if s.AudioFormat != "wav" && s.AudioFormat != "m4a" {
+		s.AudioFormat = "mp3"
+	}
 	s.MaxSeconds = min(max(s.MaxSeconds, 5), 600)
 	s.Scale = min(max(s.Scale, 20), 100)
 	s.Dither = min(max(s.Dither, 0), 1)

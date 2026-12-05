@@ -4,6 +4,7 @@ package studio
 
 import (
 	"fmt"
+	"image"
 	"syscall"
 	"unsafe"
 )
@@ -21,6 +22,7 @@ type picker struct {
 	windows    []rect
 	monitors   []rect
 	minimized  bool
+	shot       bool
 }
 
 var (
@@ -90,15 +92,17 @@ func enumMonProc(hmon, hdc, rc, data uintptr) uintptr {
 	return 1
 }
 
-func openPicker(minimized bool) {
+func openPicker(minimized, shot bool) {
 	if activePicker != nil {
 		return
 	}
 	vs := virtualScreen()
-	p := &picker{vs: vs, minimized: minimized}
+	p := &picker{vs: vs, minimized: minimized, shot: shot}
 	p.full = grabScreen(vs)
 	if p.full == nil {
-		Default.setCapture(CaptureState{Phase: "idle"})
+		if !shot {
+			Default.setCapture(CaptureState{Phase: "idle"})
+		}
 		notify("Persephone", "Não foi possível capturar a tela.")
 		return
 	}
@@ -146,6 +150,20 @@ func (p *picker) close(sel *rect) {
 	activePicker = nil
 	procReleaseCapture.Call()
 	procDestroyWindow.Call(p.hwnd)
+	if p.shot {
+		var img *image.RGBA
+		if sel != nil {
+			img = canvasImage(p.full, p.local(*sel))
+		}
+		p.free()
+		if p.minimized {
+			restoreAppWindows()
+		}
+		if img != nil {
+			deliverShot(img)
+		}
+		return
+	}
 	p.free()
 	if sel == nil {
 		Default.setCapture(CaptureState{Phase: "idle"})
@@ -210,7 +228,11 @@ func (p *picker) paint(hdc uintptr) {
 		frame(b, rect{l.left - 3, l.top - 3, l.right + 3, l.bottom + 3}, 2, rgbColor(255, 255, 255))
 		label := fmt.Sprintf("%d × %d", sel.w(), sel.h())
 		if !(p.dragging && p.moved) {
-			label = "Clique para gravar esta área  ·  " + label
+			if p.shot {
+				label = "Clique para capturar esta área  ·  " + label
+			} else {
+				label = "Clique para gravar esta área  ·  " + label
+			}
 		}
 		f := font(px(13), 600)
 		tw := textWidth(b, label, f)
@@ -232,6 +254,9 @@ func (p *picker) paint(hdc uintptr) {
 		line(b, cur.x, 0, cur.x, p.vs.h(), rgbColor(110, 110, 110))
 	}
 	hint := "Arraste para escolher a região  ·  clique numa janela ou tela para pegá-la inteira  ·  Esc cancela"
+	if p.shot {
+		hint = "Print  ·  arraste uma região ou clique numa janela ou tela  ·  Esc cancela"
+	}
 	f := font(px(14), 500)
 	hw, hh := textWidth(b, hint, f)+px(32), px(38)
 	mon := rect{0, 0, p.vs.w(), p.vs.h()}
@@ -290,7 +315,7 @@ func pickerWndProc(hwnd, msg, wParam, lParam uintptr) (result uintptr) {
 		sel, ok := p.selection()
 		p.dragging = false
 		procReleaseCapture.Call()
-		if ok && sel.w() >= 8 && sel.h() >= 8 {
+		if ok && sel.w() >= 4 && sel.h() >= 4 {
 			p.close(&sel)
 			return 0
 		}

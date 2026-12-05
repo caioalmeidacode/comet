@@ -3,8 +3,6 @@
 package studio
 
 import (
-	"encoding/binary"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -95,55 +93,6 @@ func ChooseFolder(initial string) (string, bool) {
 	}()
 	dir := <-result
 	return dir, dir != ""
-}
-
-func CopyFileToClipboard(path string) error {
-	u, _ := syscall.UTF16FromString(path)
-	data := make([]byte, 20+len(u)*2+2)
-	binary.LittleEndian.PutUint32(data[0:], 20)
-	binary.LittleEndian.PutUint32(data[16:], 1)
-	for i, v := range u {
-		binary.LittleEndian.PutUint16(data[20+i*2:], v)
-	}
-	done := make(chan error, 1)
-	onUI(func() {
-		mem, _, _ := procGlobalAlloc.Call(gmemMoveable, uintptr(len(data)))
-		if mem == 0 {
-			done <- errors.New("sem memória")
-			return
-		}
-		p, _, _ := procGlobalLock.Call(mem)
-		copy(unsafe.Slice((*byte)(unsafe.Pointer(p)), len(data)), data)
-		procGlobalUnlock.Call(mem)
-		opened := false
-		for i := 0; i < 10 && !opened; i++ {
-			r, _, _ := procOpenClipboard.Call(mainHwnd)
-			opened = r != 0
-			if !opened {
-				time.Sleep(20 * time.Millisecond)
-			}
-		}
-		if !opened {
-			procGlobalFree.Call(mem)
-			done <- errors.New("a área de transferência está ocupada")
-			return
-		}
-		procEmptyClipboard.Call()
-		if r, _, _ := procSetClipboardData.Call(cfHDROP, mem); r == 0 {
-			procGlobalFree.Call(mem)
-			procCloseClipboard.Call()
-			done <- errors.New("o Windows recusou a cópia")
-			return
-		}
-		procCloseClipboard.Call()
-		done <- nil
-	})
-	select {
-	case err := <-done:
-		return err
-	case <-time.After(5 * time.Second):
-		return errors.New("tempo esgotado")
-	}
 }
 
 func windowText(proc *syscall.LazyProc, hwnd uintptr) string {

@@ -21,6 +21,7 @@ const (
 	menuFolder   = 3
 	menuQuit     = 4
 	menuCancel   = 5
+	menuShot     = 6
 	vkG          = 0x47
 	pingInterval = 2 * time.Second
 	hangLimit    = 20 * time.Second
@@ -72,6 +73,7 @@ func RunPlatform(open, quit func()) {
 		notify("Atalho indisponível", HotkeyLabel+" já está em uso por outro programa. Use o botão Nova gravação.")
 	}
 	addTray()
+	setPrintHook(Default.Store.Get().PrintKey)
 	lastPong.Store(time.Now().UnixNano())
 	go watchdog()
 	procPostMessageW.Call(mainHwnd, wmCall, 0, 0)
@@ -141,7 +143,7 @@ func mainWndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 
 func hotkeyPressed() {
 	if s := currentSession(); s != nil {
-		s.toggleRecord()
+		s.toggleRecord("")
 		return
 	}
 	beginCapture(false)
@@ -172,7 +174,7 @@ func beginCapture(fromUI bool) error {
 	Default.setCapture(CaptureState{Phase: "picking"})
 	go func() {
 		time.Sleep(max(delay, 280*time.Millisecond))
-		onUI(func() { openPicker(minimized) })
+		onUI(func() { openPicker(minimized, false) })
 	}()
 	return nil
 }
@@ -192,7 +194,7 @@ func addTray() {
 	d := trayData()
 	d.uFlags = nifMessage | nifIcon | nifTip
 	d.hIcon = appIcon(metric(smCxSmIcon), metric(smCySmIcon))
-	copyUTF16(d.szTip[:], "Persephone — "+HotkeyLabel+" grava um GIF")
+	copyUTF16(d.szTip[:], "Persephone — "+HotkeyLabel+" grava, Print Screen captura")
 	if r, _, _ := procShellNotifyIconW.Call(nimAdd, ptrOf(&d)); r != 0 {
 		trayAdded = true
 	}
@@ -235,9 +237,10 @@ func trayMenu(hwnd uintptr) {
 		procAppendMenuW.Call(m, mfString, menuCancel, ptrOf(utf16Ptr("Cancelar gravação")))
 	} else {
 		procAppendMenuW.Call(m, mfString, menuCapture, ptrOf(utf16Ptr("Nova gravação\t"+HotkeyLabel)))
+		procAppendMenuW.Call(m, mfString, menuShot, ptrOf(utf16Ptr("Print\tPrint Screen")))
 	}
 	procAppendMenuW.Call(m, mfString, menuOpen, ptrOf(utf16Ptr("Abrir Persephone")))
-	procAppendMenuW.Call(m, mfString, menuFolder, ptrOf(utf16Ptr("Abrir pasta dos GIFs")))
+	procAppendMenuW.Call(m, mfString, menuFolder, ptrOf(utf16Ptr("Abrir pasta dos arquivos")))
 	procAppendMenuW.Call(m, mfSeparator, 0, 0)
 	procAppendMenuW.Call(m, mfString, menuQuit, ptrOf(utf16Ptr("Sair")))
 	pt := cursorPos()
@@ -249,6 +252,8 @@ func trayMenu(hwnd uintptr) {
 		beginCapture(false)
 	case menuCancel:
 		closeSession()
+	case menuShot:
+		beginShot(false, "")
 	case menuOpen:
 		go openUI()
 	case menuFolder:
@@ -256,6 +261,7 @@ func trayMenu(hwnd uintptr) {
 		os.MkdirAll(dir, 0o755)
 		OpenFolder(dir)
 	case menuQuit:
+		setPrintHook(false)
 		closeSession()
 		removeTray()
 		quitApp()

@@ -13,7 +13,7 @@ import (
 
 const HotkeyLabel = "Ctrl+Shift+G"
 
-var errNoCapture = errors.New("a gravação de tela só existe no Windows")
+var errNoCapture = errors.New("a captura de tela só existe no Windows")
 
 func defaultOutputDir() string {
 	home, _ := os.UserHomeDir()
@@ -23,6 +23,12 @@ func defaultOutputDir() string {
 func AcquireSingleInstance() bool { return true }
 
 func StartCapture(bool) error { return errNoCapture }
+
+func StartShot(bool, string) error { return errNoCapture }
+
+func ApplySettings(Settings) {}
+
+func OpenPrintScreenSettings() {}
 
 func ChooseFolder(initial string) (string, bool) { return "", false }
 

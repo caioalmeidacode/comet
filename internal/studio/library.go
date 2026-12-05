@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 )
 
@@ -21,6 +22,22 @@ type Item struct {
 	Colors   int    `json:"colors"`
 	Created  int64  `json:"created"`
 	Source   string `json:"source,omitempty"`
+	Type     string `json:"type"`
+	Note     string `json:"note,omitempty"`
+}
+
+func TypeOf(path string) string {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".gif":
+		return "gif"
+	case ".png", ".jpg", ".jpeg":
+		return "image"
+	case ".mp4", ".mov", ".m4v", ".mkv", ".avi", ".wmv", ".webm":
+		return "video"
+	case ".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma", ".opus":
+		return "audio"
+	}
+	return "file"
 }
 
 type Library struct {
@@ -33,6 +50,11 @@ func openLibrary(root string) *Library {
 	l := &Library{path: filepath.Join(root, "library.json")}
 	if b, err := os.ReadFile(l.path); err == nil {
 		json.Unmarshal(b, &l.items)
+	}
+	for i := range l.items {
+		if l.items[i].Type == "" {
+			l.items[i].Type = TypeOf(l.items[i].Path)
+		}
 	}
 	return l
 }
@@ -64,6 +86,9 @@ func (l *Library) Get(id string) (Item, bool) {
 }
 
 func (l *Library) Add(it Item) {
+	if it.Type == "" {
+		it.Type = TypeOf(it.Path)
+	}
 	l.mu.Lock()
 	l.items = append(l.items, it)
 	WriteJSON(l.path, l.items)

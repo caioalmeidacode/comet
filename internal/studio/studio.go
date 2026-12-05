@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -17,24 +18,32 @@ import (
 
 type CaptureState struct {
 	Phase    string  `json:"phase"`
+	Format   string  `json:"format"`
 	Elapsed  int     `json:"elapsed"`
 	Frames   int     `json:"frames"`
 	Progress float64 `json:"progress"`
 	Width    int     `json:"width"`
 	Height   int     `json:"height"`
+	Audio    bool    `json:"audio"`
 }
 
 type Job struct {
-	ID       string               `json:"id"`
-	Source   string               `json:"source"`
-	Stage    string               `json:"stage"`
-	Progress float64              `json:"progress"`
-	Done     bool                 `json:"done"`
-	Error    string               `json:"error,omitempty"`
-	Item     *Item                `json:"item,omitempty"`
-	Result   *gifs.OptimizeResult `json:"result,omitempty"`
+	ID       string  `json:"id"`
+	Source   string  `json:"source"`
+	Name     string  `json:"name"`
+	Kind     string  `json:"kind"`
+	Stage    string  `json:"stage"`
+	Progress float64 `json:"progress"`
+	Done     bool    `json:"done"`
+	Error    string  `json:"error,omitempty"`
+	Item     *Item   `json:"item,omitempty"`
+	Fits     bool    `json:"fits"`
+	Note     string  `json:"note,omitempty"`
+	Before   int64   `json:"before"`
+	Created  int64   `json:"created"`
 	stop     *atomic.Bool
 	emitted  time.Time
+	run      func(j *Job) (Item, error)
 }
 
 type App struct {
@@ -44,12 +53,16 @@ type App struct {
 	mu      sync.Mutex
 	capture CaptureState
 	jobs    map[string]*Job
+	queue   chan *Job
+	tracks  map[string]*Track
 }
 
 var Default *App
 
 func NewApp(root string) *App {
-	return &App{root: root, Store: openStore(root), Lib: openLibrary(root), capture: CaptureState{Phase: "idle"}, jobs: map[string]*Job{}}
+	a := &App{root: root, Store: openStore(root), Lib: openLibrary(root), capture: CaptureState{Phase: "idle"}, jobs: map[string]*Job{}, queue: make(chan *Job, 512), tracks: map[string]*Track{}}
+	go a.work()
+	return a
 }
 
 func (a *App) TempDir() string {
@@ -79,6 +92,11 @@ func (a *App) Changed() {
 	events.Default.Emit("library", a.Lib.List())
 }
 
+func (a *App) outputDir() (string, error) {
+	dir := a.Store.Get().OutputDir
+	return dir, os.MkdirAll(dir, 0o755)
+}
+
 func timestampName(prefix, ext string) string {
 	return fmt.Sprintf("%s %s.%s", prefix, time.Now().Format("2006-01-02 15.04.05"), ext)
 }
@@ -95,13 +113,39 @@ func uniquePath(dir, name string) string {
 	}
 }
 
+func editedName(name, ext string) string {
+	base := strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
+	if base == "" {
+		base = "Persephone"
+	}
+	return base + " editado." + ext
+}
+
+func fileSize(path string) int64 {
+	if st, err := os.Stat(path); err == nil {
+		return st.Size()
+	}
+	return 0
+}
+
+func (a *App) addItem(it Item) Item {
+	it.ID = RandomID()
+	it.Name = filepath.Base(it.Path)
+	it.Bytes = fileSize(it.Path)
+	it.Created = time.Now().Unix()
+	a.Lib.Add(it)
+	a.Changed()
+	return it
+}
+
 func (a *App) saveRecording(fs *gifs.Frames, progress func(float64)) (Item, error) {
 	s := a.Store.Get()
-	if err := os.MkdirAll(s.OutputDir, 0o755); err != nil {
+	dir, err := a.outputDir()
+	if err != nil {
 		return Item{}, err
 	}
 	w, _ := fs.Size()
-	path := uniquePath(s.OutputDir, timestampName("Persephone", "gif"))
+	path := uniquePath(dir, timestampName("Persephone", "gif"))
 	tmp := path + ".part"
 	f, err := os.Create(tmp)
 	if err != nil {
@@ -116,37 +160,26 @@ func (a *App) saveRecording(fs *gifs.Frames, progress func(float64)) (Item, erro
 		os.Remove(tmp)
 		return Item{}, err
 	}
-	it := Item{ID: RandomID(), Kind: "capture", Name: filepath.Base(path), Path: path, Width: res.Width, Height: res.Height,
-		Frames: res.Frames, Duration: res.Duration, Bytes: res.Bytes, Colors: res.Colors, Created: time.Now().Unix()}
-	a.Lib.Add(it)
-	a.Changed()
-	return it, nil
+	return a.addItem(Item{Kind: "capture", Path: path, Width: res.Width, Height: res.Height, Frames: res.Frames, Duration: res.Duration, Colors: res.Colors}), nil
 }
 
-func (a *App) savePNG(img *image.RGBA) (Item, error) {
-	s := a.Store.Get()
-	if err := os.MkdirAll(s.OutputDir, 0o755); err != nil {
+func (a *App) saveShot(img *image.RGBA) (Item, error) {
+	dir, err := a.outputDir()
+	if err != nil {
 		return Item{}, err
 	}
-	path := uniquePath(s.OutputDir, timestampName("Persephone", "png"))
+	path := uniquePath(dir, timestampName("Print", "png"))
 	f, err := os.Create(path)
 	if err != nil {
 		return Item{}, err
 	}
-	err = png.Encode(f, img)
+	err = (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(f, img)
 	f.Close()
 	if err != nil {
 		os.Remove(path)
 		return Item{}, err
 	}
-	st, _ := os.Stat(path)
-	it := Item{ID: RandomID(), Kind: "png", Name: filepath.Base(path), Path: path, Width: img.Rect.Dx(), Height: img.Rect.Dy(), Frames: 1, Created: time.Now().Unix()}
-	if st != nil {
-		it.Bytes = st.Size()
-	}
-	a.Lib.Add(it)
-	a.Changed()
-	return it, nil
+	return a.addItem(Item{Kind: "shot", Path: path, Width: img.Rect.Dx(), Height: img.Rect.Dy(), Frames: 1}), nil
 }
 
 func (a *App) Jobs() []*Job {
@@ -154,8 +187,10 @@ func (a *App) Jobs() []*Job {
 	defer a.mu.Unlock()
 	out := make([]*Job, 0, len(a.jobs))
 	for _, j := range a.jobs {
-		out = append(out, j)
+		snap := *j
+		out = append(out, &snap)
 	}
+	sort.Slice(out, func(i, k int) bool { return out[i].Created < out[k].Created })
 	return out
 }
 
@@ -171,49 +206,62 @@ func (a *App) emitJob(j *Job, force bool) {
 	events.Default.Emit("job", &snap)
 }
 
-func (a *App) Optimize(srcPath, sourceID string, o gifs.OptimizeOptions) (*Job, error) {
-	src, err := gifs.Open(srcPath)
-	if err != nil {
-		return nil, fmt.Errorf("não foi possível ler o GIF: %w", err)
-	}
-	j := &Job{ID: RandomID(), Source: sourceID, Stage: "load", stop: &atomic.Bool{}}
+func (a *App) enqueue(j *Job) *Job {
+	j.ID, j.Stage, j.stop, j.Created = RandomID(), "queued", &atomic.Bool{}, time.Now().UnixNano()
 	a.mu.Lock()
 	a.jobs[j.ID] = j
 	a.mu.Unlock()
-	go func() {
-		o.Progress = func(stage string, v float64) {
-			a.mu.Lock()
-			j.Stage, j.Progress = stage, v
-			a.mu.Unlock()
-			a.emitJob(j, false)
+	a.queue <- j
+	a.emitJob(j, true)
+	snap := *j
+	return &snap
+}
+
+func (j *Job) report(a *App, stage string, v float64) {
+	a.mu.Lock()
+	j.Stage, j.Progress = stage, v
+	a.mu.Unlock()
+	a.emitJob(j, false)
+}
+
+func (j *Job) canceled() bool { return j.stop.Load() }
+
+func (a *App) work() {
+	for j := range a.queue {
+		if j.canceled() {
+			a.finishJob(j, Item{}, fmt.Errorf("cancelado"))
+			continue
 		}
-		o.Stop = j.stop.Load
-		dir := a.Store.Get().OutputDir
-		id := RandomID()
-		dst := filepath.Join(dir, id+".gif")
-		res, err := gifs.Optimize(src, dst, o)
+		j.report(a, "start", 0)
+		var it Item
+		err := func() (err error) {
+			defer func() {
+				if p := recover(); p != nil {
+					err = fmt.Errorf("falha inesperada: %v", p)
+				}
+			}()
+			it, err = j.run(j)
+			return err
+		}()
+		a.finishJob(j, it, err)
+	}
+}
+
+func (a *App) finishJob(j *Job, it Item, err error) {
+	a.mu.Lock()
+	j.Done, j.Progress = true, 1
+	if err != nil {
+		j.Error = err.Error()
+	} else if it.Path != "" {
+		j.Item = &it
+	}
+	a.mu.Unlock()
+	a.emitJob(j, true)
+	time.AfterFunc(30*time.Minute, func() {
 		a.mu.Lock()
-		j.Done = true
-		if err != nil {
-			j.Error = err.Error()
-		} else {
-			it := Item{ID: id, Kind: "optimized", Name: id + ".gif", Path: dst, Width: res.Width, Height: res.Height, Frames: res.Frames,
-				Duration: res.Duration, Bytes: res.Bytes, Colors: res.Colors, Created: time.Now().Unix(), Source: sourceID}
-			j.Item, j.Result = &it, &res
-		}
+		delete(a.jobs, j.ID)
 		a.mu.Unlock()
-		if j.Item != nil {
-			a.Lib.Add(*j.Item)
-			a.Changed()
-		}
-		a.emitJob(j, true)
-		time.AfterFunc(10*time.Minute, func() {
-			a.mu.Lock()
-			delete(a.jobs, j.ID)
-			a.mu.Unlock()
-		})
-	}()
-	return j, nil
+	})
 }
 
 func (a *App) CancelJob(id string) {
@@ -223,4 +271,15 @@ func (a *App) CancelJob(id string) {
 	if j != nil {
 		j.stop.Store(true)
 	}
+}
+
+func (a *App) ClearJobs() {
+	a.mu.Lock()
+	for id, j := range a.jobs {
+		if j.Done {
+			delete(a.jobs, id)
+		}
+	}
+	a.mu.Unlock()
+	events.Default.Emit("jobs", a.Jobs())
 }

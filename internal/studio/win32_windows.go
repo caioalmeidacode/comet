@@ -69,6 +69,13 @@ var (
 	procSetClipboardData           = user32.NewProc("SetClipboardData")
 	procGetDpiForSystem            = user32.NewProc("GetDpiForSystem")
 	procSetProcessDpiAwarenessCtx  = user32.NewProc("SetProcessDpiAwarenessContext")
+	procSetWindowsHookExW          = user32.NewProc("SetWindowsHookExW")
+	procUnhookWindowsHookEx        = user32.NewProc("UnhookWindowsHookEx")
+	procCallNextHookEx             = user32.NewProc("CallNextHookEx")
+	procGetAsyncKeyState           = user32.NewProc("GetAsyncKeyState")
+	procGetForegroundWindow        = user32.NewProc("GetForegroundWindow")
+	procRegisterClipboardFormatW   = user32.NewProc("RegisterClipboardFormatW")
+	procGetAncestor                = user32.NewProc("GetAncestor")
 
 	procGetModuleHandleW    = kernel32.NewProc("GetModuleHandleW")
 	procCreateMutexW        = kernel32.NewProc("CreateMutexW")
@@ -84,6 +91,9 @@ var (
 	procSelectObject       = gdi32.NewProc("SelectObject")
 	procDeleteObject       = gdi32.NewProc("DeleteObject")
 	procBitBlt             = gdi32.NewProc("BitBlt")
+	procStretchBlt         = gdi32.NewProc("StretchBlt")
+	procSetStretchBltMode  = gdi32.NewProc("SetStretchBltMode")
+	procSetBrushOrgEx      = gdi32.NewProc("SetBrushOrgEx")
 	procCreateSolidBrush   = gdi32.NewProc("CreateSolidBrush")
 	procCreatePen          = gdi32.NewProc("CreatePen")
 	procCreateFontW        = gdi32.NewProc("CreateFontW")
@@ -125,6 +135,9 @@ const (
 	wmPaint       = 0x000F
 	wmEraseBkgnd  = 0x0014
 	wmKeyDown     = 0x0100
+	wmKeyUp       = 0x0101
+	wmSysKeyDown  = 0x0104
+	wmSysKeyUp    = 0x0105
 	wmTimer       = 0x0113
 	wmMouseMove   = 0x0200
 	wmLButtonDown = 0x0201
@@ -143,14 +156,18 @@ const (
 	htCaption = 2
 	htClient  = 1
 
-	vkEscape = 0x1B
-	vkReturn = 0x0D
-	vkSpace  = 0x20
+	vkEscape   = 0x1B
+	vkReturn   = 0x0D
+	vkSpace    = 0x20
+	vkSnapshot = 0x2C
+	vkControl  = 0x11
+	vkShift    = 0x10
 
 	modControl  = 0x0002
 	modShift    = 0x0004
 	modNoRepeat = 0x4000
 
+	halftone      = 4
 	srcCopy       = 0x00CC0020
 	captureBlt    = 0x40000000
 	transparentBk = 1
@@ -199,6 +216,7 @@ const (
 
 	gmemMoveable = 0x0002
 	cfHDROP      = 15
+	cfDIB        = 8
 
 	tmeLeave = 0x00000002
 

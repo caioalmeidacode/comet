@@ -18,9 +18,18 @@ type shot struct {
 	ts  int
 }
 
+type frameSink interface {
+	Begin()
+	Add(bgra []byte, ts int) error
+	Finish(end int) error
+	Remove()
+}
+
 type recorder struct {
 	region rect
-	store  *gifs.Frames
+	outW   int32
+	outH   int32
+	sink   frameSink
 	fps    int
 	maxMs  int
 	cursor bool
@@ -62,18 +71,14 @@ func cursorHotspot(h uintptr) point {
 	return p
 }
 
-func startRecorder(region rect, path string, fps, maxMs int, cursor bool) (*recorder, error) {
-	store, err := gifs.NewFrames(path, int(region.w()), int(region.h()))
-	if err != nil {
-		return nil, err
-	}
-	r := &recorder{region: region, store: store, fps: fps, maxMs: maxMs, cursor: cursor, queue: make(chan shot, 12), done: make(chan struct{})}
-	size := int(region.w()) * int(region.h()) * 4
+func startRecorder(region rect, outW, outH int32, sink frameSink, fps, maxMs int, cursor bool) (*recorder, error) {
+	r := &recorder{region: region, outW: outW, outH: outH, sink: sink, fps: fps, maxMs: maxMs, cursor: cursor, queue: make(chan shot, 12), done: make(chan struct{})}
+	size := int(outW) * int(outH) * 4
 	r.pool.New = func() any { return make([]byte, size) }
 	ready := make(chan error, 1)
 	go r.loop(ready)
 	if err := <-ready; err != nil {
-		store.Remove()
+		sink.Remove()
 		return nil, err
 	}
 	return r, nil
@@ -86,7 +91,7 @@ func (r *recorder) loop(ready chan error) {
 	go func() {
 		defer close(writerDone)
 		for s := range r.queue {
-			if err := r.store.Add(s.buf, s.ts); err != nil && r.err == nil {
+			if err := r.sink.Add(s.buf, s.ts); err != nil && r.err == nil {
 				r.err = err
 			}
 			r.pool.Put(s.buf)
@@ -98,7 +103,7 @@ func (r *recorder) loop(ready chan error) {
 		}
 		close(r.queue)
 		<-writerDone
-		if err := r.store.Finish(r.endMs); err != nil && r.err == nil {
+		if err := r.sink.Finish(r.endMs); err != nil && r.err == nil {
 			r.err = err
 		}
 		r.ended.Store(true)
@@ -112,11 +117,22 @@ func (r *recorder) loop(ready chan error) {
 		return
 	}
 	defer c.free()
+	out := c
+	if r.outW != w || r.outH != h {
+		if out = newCanvas(r.outW, r.outH); out == nil {
+			ready <- errors.New("memória de vídeo insuficiente para essa região")
+			return
+		}
+		defer out.free()
+		procSetStretchBltMode.Call(out.dc, halftone)
+		procSetBrushOrgEx.Call(out.dc, 0, 0, 0)
+	}
 	screen, _, _ := procGetDC.Call(0)
 	defer procReleaseDC.Call(0, screen)
 	ready <- nil
 
 	step := time.Second / time.Duration(r.fps)
+	r.sink.Begin()
 	start := time.Now()
 	var pausedFor time.Duration
 	var pauseStart time.Time
@@ -149,8 +165,11 @@ func (r *recorder) loop(ready chan error) {
 				procDrawIconEx.Call(c.dc, uintptr(x), uintptr(y), ci.hCursor, 0, 0, 0, 0, diNormal)
 			}
 		}
+		if out != c {
+			procStretchBlt.Call(out.dc, 0, 0, uintptr(r.outW), uintptr(r.outH), c.dc, 0, 0, uintptr(w), uintptr(h), srcCopy)
+		}
 		buf := r.pool.Get().([]byte)
-		copy(buf, c.pixels())
+		copy(buf, out.pixels())
 		select {
 		case r.queue <- shot{buf, ts}:
 			r.count.Add(1)
@@ -176,13 +195,17 @@ func (r *recorder) finished() bool { return r.ended.Load() }
 
 func (r *recorder) setPaused(v bool) { r.paused.Store(v) }
 
-func (r *recorder) stop() (*gifs.Frames, error) {
+func (r *recorder) stop() error {
 	r.quit.Store(true)
 	r.paused.Store(false)
 	select {
 	case <-r.done:
-	case <-time.After(15 * time.Second):
-		return r.store, errors.New("a captura não respondeu")
+	case <-time.After(60 * time.Second):
+		return errors.New("a captura não respondeu")
 	}
-	return r.store, r.err
+	return r.err
 }
+
+type gifSink struct{ *gifs.Frames }
+
+func (gifSink) Begin() {}
