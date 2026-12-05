@@ -17,7 +17,7 @@ var errNoCapture = errors.New("a gravação de tela só existe no Windows")
 
 func defaultOutputDir() string {
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, "Pictures", "Cyclicus")
+	return filepath.Join(home, "Pictures", "Persephone")
 }
 
 func AcquireSingleInstance() bool { return true }
@@ -49,6 +49,6 @@ func Fatal(msg string) {
 }
 
 func RunPlatform(open, quit func()) {
-	fmt.Println("Cyclicus rodando; a gravação de tela só existe no Windows.")
+	fmt.Println("Persephone rodando; a gravação de tela só existe no Windows.")
 	select {}
 }

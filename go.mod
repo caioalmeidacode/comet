@@ -1,3 +1,3 @@
-module cyclicus
+module persephone
 
 go 1.24

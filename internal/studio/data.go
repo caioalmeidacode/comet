@@ -13,18 +13,31 @@ type Session struct {
 }
 
 func DataRoot() string {
-	if d := os.Getenv("CYCLICUS_DATA"); d != "" {
+	if d := os.Getenv("PERSEPHONE_DATA"); d != "" {
 		return d
 	}
 	if runtime.GOOS == "windows" {
 		if ad := os.Getenv("LOCALAPPDATA"); ad != "" {
-			return filepath.Join(ad, "Cyclicus")
+			return filepath.Join(ad, "Persephone")
 		}
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		return filepath.Join(home, ".cyclicus")
+		return filepath.Join(home, ".persephone")
 	}
-	return "cyclicus-data"
+	return "persephone-data"
+}
+
+func AdoptLegacyData(root string) {
+	if _, err := os.Stat(root); err == nil {
+		return
+	}
+	old := filepath.Join(filepath.Dir(root), "Cyclicus")
+	if runtime.GOOS != "windows" {
+		old = filepath.Join(filepath.Dir(root), ".cyclicus")
+	}
+	if st, err := os.Stat(old); err == nil && st.IsDir() {
+		os.Rename(old, root)
+	}
 }
 
 func ReadSession(path string, s *Session) bool {

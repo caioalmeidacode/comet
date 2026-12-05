@@ -32,7 +32,7 @@ var (
 )
 
 func registerPickerClass() {
-	registerClass("CyclicusPicker", pickerProcCB, loadCursor(idcCross))
+	registerClass("PersephonePicker", pickerProcCB, loadCursor(idcCross))
 }
 
 func pickerActive() bool { return activePicker != nil }
@@ -99,7 +99,7 @@ func openPicker(minimized bool) {
 	p.full = grabScreen(vs)
 	if p.full == nil {
 		Default.setCapture(CaptureState{Phase: "idle"})
-		notify("Cyclicus", "Não foi possível capturar a tela.")
+		notify("Persephone", "Não foi possível capturar a tela.")
 		return
 	}
 	p.dim = newCanvas(vs.w(), vs.h())
@@ -107,7 +107,7 @@ func openPicker(minimized bool) {
 	if p.dim == nil || p.back == nil {
 		p.free()
 		Default.setCapture(CaptureState{Phase: "idle"})
-		notify("Cyclicus", "Memória insuficiente para a seleção.")
+		notify("Persephone", "Memória insuficiente para a seleção.")
 		return
 	}
 	src, dst := p.full.pixels(), p.dim.pixels()
@@ -120,7 +120,7 @@ func openPicker(minimized bool) {
 	enumTarget = nil
 	p.cur = cursorPos()
 	p.updateHover()
-	p.hwnd = createWindow(wsExTopmost|wsExToolWindow, "CyclicusPicker", vs.left, vs.top, vs.w(), vs.h())
+	p.hwnd = createWindow(wsExTopmost|wsExToolWindow, "PersephonePicker", vs.left, vs.top, vs.w(), vs.h())
 	if p.hwnd == 0 {
 		p.free()
 		Default.setCapture(CaptureState{Phase: "idle"})

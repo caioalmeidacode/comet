@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"cyclicus/internal/app"
-	"cyclicus/internal/events"
-	"cyclicus/internal/gifs"
-	"cyclicus/internal/server"
-	"cyclicus/internal/studio"
+	"persephone/internal/app"
+	"persephone/internal/events"
+	"persephone/internal/gifs"
+	"persephone/internal/server"
+	"persephone/internal/studio"
 )
 
 type Upload struct {
@@ -62,7 +62,7 @@ func inspect(path string) (Upload, error) {
 func Register(mux *http.ServeMux, token string) {
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if r.Header.Get("X-Cyclicus") != token && r.URL.Query().Get("t") != token {
+			if r.Header.Get("X-Persephone") != token && r.URL.Query().Get("t") != token {
 				server.WriteError(w, 403, "não autorizado")
 				return
 			}
@@ -81,7 +81,7 @@ func Register(mux *http.ServeMux, token string) {
 	}
 
 	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) {
-		server.WriteJSON(w, map[string]string{"app": "cyclicus", "version": app.Version})
+		server.WriteJSON(w, map[string]string{"app": "persephone", "version": app.Version})
 	})
 
 	mux.HandleFunc("GET /api/state", auth(func(w http.ResponseWriter, r *http.Request) { server.WriteJSON(w, state()) }))

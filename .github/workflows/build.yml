@@ -13,5 +13,5 @@ jobs:
       - run: sh build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Cyclicus
-          path: dist/Cyclicus.exe
+          name: Persephone
+          path: dist/Persephone.exe

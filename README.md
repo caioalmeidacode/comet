@@ -1,4 +1,4 @@
-# Cyclicus
+# Persephone
 
 Screen-to-GIF recorder and GIF optimizer for Windows in one app. Pick a region, a window or a whole screen, record, and get a clean GIF; shrink any GIF to a size and dimension limit.
 
@@ -26,7 +26,7 @@ Screen-to-GIF recorder and GIF optimizer for Windows in one app. Pick a region, 
 
 | Risk | Handling |
 | --- | --- |
-| Memory | Frames are diffed and stored compressed in `%LOCALAPPDATA%\Cyclicus\temp` while recording |
+| Memory | Frames are diffed and stored compressed in `%LOCALAPPDATA%\Persephone\temp` while recording |
 | Overlay left on screen | Picker, border and toolbar are native windows of the process; a watchdog ends the process if the UI thread stops responding during a capture |
 | Panics | Recovered in every window procedure; the capture session closes cleanly |
 
@@ -47,7 +47,7 @@ build.bat
 sh build.sh
 ```
 
-Output: `dist/Cyclicus.exe`. Windows resources (icon, version info, manifest with per-monitor DPI awareness) live in `cmd/cyclicus/rsrc_windows_amd64.syso`; regenerate with:
+Output: `dist/Persephone.exe`. Windows resources (icon, version info, manifest with per-monitor DPI awareness) live in `cmd/persephone/rsrc_windows_amd64.syso`; regenerate with:
 
 ```
 go run tools/winres/main.go
@@ -65,16 +65,16 @@ go run tools/winres/main.go
 
 | Path | Content |
 | --- | --- |
-| `%LOCALAPPDATA%\Cyclicus\settings.json` | Settings |
-| `%LOCALAPPDATA%\Cyclicus\library.json` | Library index |
-| `%LOCALAPPDATA%\Cyclicus\temp\` | Frames of the current capture and uploads |
-| `Pictures\Cyclicus` | Default output folder |
+| `%LOCALAPPDATA%\Persephone\settings.json` | Settings |
+| `%LOCALAPPDATA%\Persephone\library.json` | Library index |
+| `%LOCALAPPDATA%\Persephone\temp\` | Frames of the current capture and uploads |
+| `Pictures\Persephone` | Default output folder |
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `cmd/cyclicus/` | Entry point: flags, wiring, window lifetime; Windows resources (`rsrc_windows_amd64.syso`) |
+| `cmd/persephone/` | Entry point: flags, wiring, window lifetime; Windows resources (`rsrc_windows_amd64.syso`) |
 | `internal/app/` | Name and version |
 | `internal/api/` | HTTP routes |
 | `internal/events/` | Event stream hub |

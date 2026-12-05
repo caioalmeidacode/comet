@@ -39,8 +39,8 @@ var (
 )
 
 func registerSessionClasses() {
-	registerClass("CyclicusBorder", borderProcCB, loadCursor(idcArrow))
-	registerClass("CyclicusBar", barProcCB, loadCursor(idcArrow))
+	registerClass("PersephoneBorder", borderProcCB, loadCursor(idcArrow))
+	registerClass("PersephoneBar", barProcCB, loadCursor(idcArrow))
 }
 
 func sessionActive() bool { return active != nil }
@@ -53,7 +53,7 @@ func openSession(region rect, minimized bool) {
 	s := &captureSession{region: region, phase: "ready", hover: -1, minimized: minimized}
 	t := borderWidth()
 	outer := rect{region.left - t, region.top - t, region.right + t, region.bottom + t}
-	s.border = createWindow(wsExTopmost|wsExToolWindow|wsExLayered|wsExTransparent|wsExNoActivate, "CyclicusBorder", outer.left, outer.top, outer.w(), outer.h())
+	s.border = createWindow(wsExTopmost|wsExToolWindow|wsExLayered|wsExTransparent|wsExNoActivate, "PersephoneBorder", outer.left, outer.top, outer.w(), outer.h())
 	procSetLayeredWindowAttributes.Call(s.border, 0, 255, 2)
 	o, _, _ := procCreateRectRgn.Call(0, 0, uintptr(outer.w()), uintptr(outer.h()))
 	in, _, _ := procCreateRectRgn.Call(uintptr(t), uintptr(t), uintptr(t+region.w()), uintptr(t+region.h()))
@@ -61,7 +61,7 @@ func openSession(region rect, minimized bool) {
 	procDeleteObject.Call(in)
 	procSetWindowRgn.Call(s.border, o, 1)
 	excludeFromCapture(s.border)
-	s.bar = createWindow(wsExTopmost|wsExToolWindow, "CyclicusBar", 0, 0, 10, 10)
+	s.bar = createWindow(wsExTopmost|wsExToolWindow, "PersephoneBar", 0, 0, 10, 10)
 	excludeFromCapture(s.bar)
 	active = s
 	s.layout()
@@ -290,7 +290,7 @@ func (s *captureSession) togglePause() {
 func (s *captureSession) savePNG() {
 	c := grabScreen(s.region)
 	if c == nil {
-		notify("Cyclicus", "Não foi possível capturar a região.")
+		notify("Persephone", "Não foi possível capturar a região.")
 		return
 	}
 	img := image.NewRGBA(image.Rect(0, 0, int(s.region.w()), int(s.region.h())))

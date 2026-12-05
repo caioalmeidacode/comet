@@ -1,12 +1,12 @@
 "use strict";
 
 const qs = new URLSearchParams(location.search);
-const TOKEN = qs.get("t") || sessionStorage.getItem("cy_t") || "";
-sessionStorage.setItem("cy_t", TOKEN);
+const TOKEN = qs.get("t") || sessionStorage.getItem("pe_t") || "";
+sessionStorage.setItem("pe_t", TOKEN);
 if (qs.has("t")) history.replaceState(null, "", "/");
 
 async function api(method, path, body, raw) {
-  const opt = { method, headers: { "X-Cyclicus": TOKEN } };
+  const opt = { method, headers: { "X-Persephone": TOKEN } };
   if (raw) { opt.body = body; Object.assign(opt.headers, raw); }
   else if (body !== undefined) { opt.body = JSON.stringify(body); opt.headers["Content-Type"] = "application/json"; }
   const r = await fetch(path, opt);
@@ -23,7 +23,7 @@ const media = id => `/media/${encodeURIComponent(id)}?t=${encodeURIComponent(TOK
 
 const S = {
   st: null,
-  view: localStorage.getItem("cy_view") || "record",
+  view: localStorage.getItem("pe_view") || "record",
   filter: "all",
   source: null,
   job: null,
@@ -87,7 +87,7 @@ function renderSidebar() {
   const sb = $("#sidebar");
   if (!$(".brand", sb)) {
     sb.innerHTML = `
-      <div class="brand"><canvas id="logo"></canvas><div><div class="word">Cyclicus</div><div class="ver mono" id="ver"></div></div></div>
+      <div class="brand"><canvas id="logo"></canvas><div><div class="word">Persephone</div><div class="ver mono" id="ver"></div></div></div>
       <nav class="nav" id="nav"></nav>
       <div class="side-status" id="side-status"></div>`;
     Loop.attach($("#logo"), { line: 1 });
@@ -108,7 +108,7 @@ function renderStatus() {
 
 function go(view, keepScroll) {
   S.view = view;
-  localStorage.setItem("cy_view", view);
+  localStorage.setItem("pe_view", view);
   render(keepScroll);
 }
 
@@ -383,7 +383,7 @@ function settingsHTML() {
         <div class="setting-row"><div><div class="sl">Tamanho máximo (MB)</div><div class="sd">0 deixa sem limite</div></div><input class="input num" id="d-mb" type="number" min="0" step="0.5" value="${s.optimizeMB}"></div>
         <div class="setting-row"><div><div class="sl">Lado máximo (px)</div><div class="sd">0 mantém as dimensões originais</div></div><input class="input num" id="d-px" type="number" min="0" step="10" value="${s.optimizePx}"></div>
         <div class="setting-row"><div><div class="sl">Cores</div></div>${seg("d-dither", DITHER, s.optimizeDither)}</div></div>
-      <div class="section" style="--i:2"><h3>${svg("record")}Atalhos</h3><div class="desc">Funcionam com o Cyclicus fechado na bandeja.</div>
+      <div class="section" style="--i:2"><h3>${svg("record")}Atalhos</h3><div class="desc">Funcionam com o Persephone fechado na bandeja.</div>
         <div class="keys">
           <div>${S.st.hotkey.split("+").map(k => `<kbd>${esc(k)}</kbd>`).join(" ")}</div><span>Nova gravação; durante a gravação, para e salva</span>
           <div><kbd>Esc</kbd></div><span>Cancela a seleção ou fecha a barra de gravação</span>

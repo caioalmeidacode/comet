@@ -52,7 +52,7 @@ func onUI(f func()) {
 func guard(where string) {
 	if r := recover(); r != nil {
 		closeSession()
-		notify("Cyclicus", "Algo deu errado em "+where+". A gravação foi encerrada com segurança.")
+		notify("Persephone", "Algo deu errado em "+where+". A gravação foi encerrada com segurança.")
 	}
 }
 
@@ -60,12 +60,12 @@ func RunPlatform(open, quit func()) {
 	openUI, quitApp = open, quit
 	runtime.LockOSThread()
 	procSetProcessDpiAwarenessCtx.Call(^uintptr(3))
-	registerClass("CyclicusMain", mainProcCB, 0)
+	registerClass("PersephoneMain", mainProcCB, 0)
 	registerPickerClass()
 	registerSessionClasses()
-	mainHwnd, _, _ = procCreateWindowExW.Call(0, ptrOf(utf16Ptr("CyclicusMain")), ptrOf(utf16Ptr("Cyclicus")), 0, 0, 0, 0, 0, 0, 0, moduleHandle(), 0)
+	mainHwnd, _, _ = procCreateWindowExW.Call(0, ptrOf(utf16Ptr("PersephoneMain")), ptrOf(utf16Ptr("Persephone")), 0, 0, 0, 0, 0, 0, 0, moduleHandle(), 0)
 	if mainHwnd == 0 {
-		Fatal("Não foi possível iniciar a interface nativa do Cyclicus.")
+		Fatal("Não foi possível iniciar a interface nativa do Persephone.")
 	}
 	taskbarMsg, _, _ = procRegisterWindowMessageW.Call(ptrOf(utf16Ptr("TaskbarCreated")))
 	if r, _, _ := procRegisterHotKey.Call(mainHwnd, hotkeyID, modControl|modShift|modNoRepeat, vkG); r == 0 {
@@ -192,7 +192,7 @@ func addTray() {
 	d := trayData()
 	d.uFlags = nifMessage | nifIcon | nifTip
 	d.hIcon = appIcon(metric(smCxSmIcon), metric(smCySmIcon))
-	copyUTF16(d.szTip[:], "Cyclicus — "+HotkeyLabel+" grava um GIF")
+	copyUTF16(d.szTip[:], "Persephone — "+HotkeyLabel+" grava um GIF")
 	if r, _, _ := procShellNotifyIconW.Call(nimAdd, ptrOf(&d)); r != 0 {
 		trayAdded = true
 	}
@@ -236,7 +236,7 @@ func trayMenu(hwnd uintptr) {
 	} else {
 		procAppendMenuW.Call(m, mfString, menuCapture, ptrOf(utf16Ptr("Nova gravação\t"+HotkeyLabel)))
 	}
-	procAppendMenuW.Call(m, mfString, menuOpen, ptrOf(utf16Ptr("Abrir Cyclicus")))
+	procAppendMenuW.Call(m, mfString, menuOpen, ptrOf(utf16Ptr("Abrir Persephone")))
 	procAppendMenuW.Call(m, mfString, menuFolder, ptrOf(utf16Ptr("Abrir pasta dos GIFs")))
 	procAppendMenuW.Call(m, mfSeparator, 0, 0)
 	procAppendMenuW.Call(m, mfString, menuQuit, ptrOf(utf16Ptr("Sair")))

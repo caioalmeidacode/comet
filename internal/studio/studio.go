@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"cyclicus/internal/events"
-	"cyclicus/internal/gifs"
+	"persephone/internal/events"
+	"persephone/internal/gifs"
 )
 
 type CaptureState struct {
@@ -101,7 +101,7 @@ func (a *App) saveRecording(fs *gifs.Frames, progress func(float64)) (Item, erro
 		return Item{}, err
 	}
 	w, _ := fs.Size()
-	path := uniquePath(s.OutputDir, timestampName("Cyclicus", "gif"))
+	path := uniquePath(s.OutputDir, timestampName("Persephone", "gif"))
 	tmp := path + ".part"
 	f, err := os.Create(tmp)
 	if err != nil {
@@ -128,7 +128,7 @@ func (a *App) savePNG(img *image.RGBA) (Item, error) {
 	if err := os.MkdirAll(s.OutputDir, 0o755); err != nil {
 		return Item{}, err
 	}
-	path := uniquePath(s.OutputDir, timestampName("Cyclicus", "png"))
+	path := uniquePath(s.OutputDir, timestampName("Persephone", "png"))
 	f, err := os.Create(path)
 	if err != nil {
 		return Item{}, err

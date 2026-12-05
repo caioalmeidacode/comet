@@ -10,7 +10,7 @@ import (
 	"time"
 	"unsafe"
 
-	"cyclicus/internal/gifs"
+	"persephone/internal/gifs"
 )
 
 type shot struct {

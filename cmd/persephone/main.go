@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"cyclicus/internal/api"
-	"cyclicus/internal/server"
-	"cyclicus/internal/studio"
-	"cyclicus/web"
+	"persephone/internal/api"
+	"persephone/internal/server"
+	"persephone/internal/studio"
+	"persephone/web"
 )
 
 func main() {
@@ -23,6 +23,7 @@ func main() {
 	flag.Parse()
 
 	root := studio.DataRoot()
+	studio.AdoptLegacyData(root)
 	os.MkdirAll(root, 0o755)
 	sessionPath := filepath.Join(root, "session.json")
 
