@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"mercury/internal/api"
-	"mercury/internal/server"
-	"mercury/internal/studio"
-	"mercury/web"
+	"comet/internal/api"
+	"comet/internal/server"
+	"comet/internal/studio"
+	"comet/web"
 )
 
 func main() {

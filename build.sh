@@ -1,6 +1,6 @@
 #!/bin/sh
 set -e
 cd "$(dirname "$0")"
-[ -f cmd/mercury/rsrc_windows_amd64.syso ] || go run tools/winres/main.go
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/Mercury.exe ./cmd/mercury
-echo "Done: dist/Mercury.exe"
+[ -f cmd/comet/rsrc_windows_amd64.syso ] || go run tools/winres/main.go
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/Comet.exe ./cmd/comet
+echo "Done: dist/Comet.exe"

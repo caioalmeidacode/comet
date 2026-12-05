@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"mercury/internal/pixels"
+	"comet/internal/pixels"
 )
 
 type OptimizeOptions struct {

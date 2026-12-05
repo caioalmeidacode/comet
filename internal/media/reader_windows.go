@@ -9,7 +9,7 @@ import (
 	"time"
 	"unsafe"
 
-	"mercury/internal/com"
+	"comet/internal/com"
 )
 
 type Reader struct {

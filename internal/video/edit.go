@@ -9,9 +9,9 @@ import (
 	"sort"
 	"time"
 
-	"mercury/internal/media"
-	"mercury/internal/pixels"
-	"mercury/internal/sound"
+	"comet/internal/media"
+	"comet/internal/pixels"
+	"comet/internal/sound"
 )
 
 type Rect struct {

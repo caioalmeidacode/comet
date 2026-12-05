@@ -10,7 +10,7 @@ import (
 	"time"
 	"unsafe"
 
-	"mercury/internal/com"
+	"comet/internal/com"
 )
 
 type Writer struct {

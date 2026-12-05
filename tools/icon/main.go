@@ -197,10 +197,10 @@ func must(err error) {
 func main() {
 	os.Remove("assets/icon.png")
 	must(os.WriteFile("assets/icon.svg", []byte(svg()), 0o644))
-	must(os.WriteFile("assets/mercury.ico", ico([]int{16, 20, 24, 32, 40, 48, 64, 96, 128, 256}), 0o644))
+	must(os.WriteFile("assets/comet.ico", ico([]int{16, 20, 24, 32, 40, 48, 64, 96, 128, 256}), 0o644))
 	must(os.WriteFile("web/img/favicon.ico", ico([]int{16, 24, 32, 48, 64}), 0o644))
 	for _, s := range []int{16, 32, 48, 96, 256} {
 		must(os.WriteFile(fmt.Sprintf("web/img/icon-%d.png", s), pngBytes(render(s)), 0o644))
 	}
-	fmt.Println("icon: assets/icon.svg, assets/mercury.ico, web/img")
+	fmt.Println("icon: assets/icon.svg, assets/comet.ico, web/img")
 }

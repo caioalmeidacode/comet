@@ -1,4 +1,4 @@
-# Mercury
+# Comet
 
 Screen capture and digital editing for Windows in one app: video and GIF recording, a Print Screen replacement, batch optimizing for GIFs and images, a video cutter and an audio editor with a seamless censor.
 
@@ -36,7 +36,7 @@ Screen capture and digital editing for Windows in one app: video and GIF recordi
 
 | Risk | Handling |
 | --- | --- |
-| Memory | GIF frames are diffed and stored compressed in `%LOCALAPPDATA%\Mercury\temp`; video is encoded live; the audio editor holds one track of up to 20 minutes |
+| Memory | GIF frames are diffed and stored compressed in `%LOCALAPPDATA%\Comet\temp`; video is encoded live; the audio editor holds one track of up to 20 minutes |
 | Overlay left on screen | Picker, border and toolbar are native windows of the process; a watchdog ends the process if the UI thread stops responding during a capture |
 | Audio drift | System and microphone packets are placed on the video timeline by their QPC timestamps and mixed; gaps become silence |
 | Panics | Recovered in every window procedure and job; the capture session closes cleanly |
@@ -58,7 +58,7 @@ build.bat
 sh build.sh
 ```
 
-Output: `dist/Mercury.exe`. Windows resources (icon, version info, manifest with per-monitor DPI awareness) live in `cmd/mercury/rsrc_windows_amd64.syso`. Regenerate the icon set, then the resources:
+Output: `dist/Comet.exe`. Windows resources (icon, version info, manifest with per-monitor DPI awareness) live in `cmd/comet/rsrc_windows_amd64.syso`. Regenerate the icon set, then the resources:
 
 ```
 go run tools/icon/main.go
@@ -87,18 +87,18 @@ go run tools/winres/main.go
 
 | Path | Content |
 | --- | --- |
-| `%LOCALAPPDATA%\Mercury\settings.json` | Settings |
-| `%LOCALAPPDATA%\Mercury\library.json` | Library index |
-| `%LOCALAPPDATA%\Mercury\temp\` | Frames of the current capture and uploads |
-| `Pictures\Mercury` | Default output folder |
+| `%LOCALAPPDATA%\Comet\settings.json` | Settings |
+| `%LOCALAPPDATA%\Comet\library.json` | Library index |
+| `%LOCALAPPDATA%\Comet\temp\` | Frames of the current capture and uploads |
+| `Pictures\Comet` | Default output folder |
 
-Data from `%LOCALAPPDATA%\Looking Glass`, `Persephone` or `Cyclicus` is adopted on first start. `MERCURY_DATA` overrides the data folder.
+Data from `%LOCALAPPDATA%\Mercury`, `Looking Glass`, `Persephone` or `Cyclicus` is adopted on first start. `COMET_DATA` overrides the data folder.
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `cmd/mercury/` | Entry point: flags, wiring, window lifetime; Windows resources (`rsrc_windows_amd64.syso`) |
+| `cmd/comet/` | Entry point: flags, wiring, window lifetime; Windows resources (`rsrc_windows_amd64.syso`) |
 | `internal/api/` | HTTP routes: state, files and uploads, jobs, audio tracks |
 | `internal/events/` | Event stream hub |
 | `internal/com/` | COM calls, GUIDs and errors |
@@ -113,7 +113,7 @@ Data from `%LOCALAPPDATA%\Looking Glass`, `Persephone` or `Cyclicus` is adopted 
 | `internal/server/` | Local listener, request decoding and JSON responses |
 | `web/` | Embedded interface: `app.js` with one file per editor |
 | `assets/` | Icon sources |
-| `tools/icon/` | Icon generator: `assets/icon.svg`, `assets/mercury.ico`, `web/img` |
+| `tools/icon/` | Icon generator: `assets/icon.svg`, `assets/comet.ico`, `web/img` |
 | `tools/winres/` | Windows resource generator |
 
 ## License

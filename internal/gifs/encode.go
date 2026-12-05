@@ -6,7 +6,7 @@ import (
 	"io"
 	"math"
 
-	"mercury/internal/pixels"
+	"comet/internal/pixels"
 )
 
 type Source interface {

@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"unsafe"
 
-	"mercury/internal/com"
+	"comet/internal/com"
 )
 
 var (

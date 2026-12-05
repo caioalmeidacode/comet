@@ -6,8 +6,8 @@ import (
 	"os"
 	"time"
 
-	"mercury/internal/media"
-	"mercury/internal/sound"
+	"comet/internal/media"
+	"comet/internal/sound"
 )
 
 type Track struct {

@@ -34,7 +34,7 @@ var (
 )
 
 func registerPickerClass() {
-	registerClass("MercuryPicker", pickerProcCB, loadCursor(idcCross))
+	registerClass("CometPicker", pickerProcCB, loadCursor(idcCross))
 }
 
 func pickerActive() bool { return activePicker != nil }
@@ -103,7 +103,7 @@ func openPicker(minimized, shot bool) {
 		if !shot {
 			Default.setCapture(CaptureState{Phase: "idle"})
 		}
-		notify("Mercury", "Não foi possível capturar a tela.")
+		notify("Comet", "Não foi possível capturar a tela.")
 		return
 	}
 	p.dim = newCanvas(vs.w(), vs.h())
@@ -111,7 +111,7 @@ func openPicker(minimized, shot bool) {
 	if p.dim == nil || p.back == nil {
 		p.free()
 		Default.setCapture(CaptureState{Phase: "idle"})
-		notify("Mercury", "Memória insuficiente para a seleção.")
+		notify("Comet", "Memória insuficiente para a seleção.")
 		return
 	}
 	src, dst := p.full.pixels(), p.dim.pixels()
@@ -124,7 +124,7 @@ func openPicker(minimized, shot bool) {
 	enumTarget = nil
 	p.cur = cursorPos()
 	p.updateHover()
-	p.hwnd = createWindow(wsExTopmost|wsExToolWindow, "MercuryPicker", vs.left, vs.top, vs.w(), vs.h())
+	p.hwnd = createWindow(wsExTopmost|wsExToolWindow, "CometPicker", vs.left, vs.top, vs.w(), vs.h())
 	if p.hwnd == 0 {
 		p.free()
 		Default.setCapture(CaptureState{Phase: "idle"})

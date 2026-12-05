@@ -13,27 +13,27 @@ type Session struct {
 }
 
 func DataRoot() string {
-	if d := os.Getenv("MERCURY_DATA"); d != "" {
+	if d := os.Getenv("COMET_DATA"); d != "" {
 		return d
 	}
 	if runtime.GOOS == "windows" {
 		if ad := os.Getenv("LOCALAPPDATA"); ad != "" {
-			return filepath.Join(ad, "Mercury")
+			return filepath.Join(ad, "Comet")
 		}
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		return filepath.Join(home, ".mercury")
+		return filepath.Join(home, ".comet")
 	}
-	return "mercury-data"
+	return "comet-data"
 }
 
 func AdoptLegacyData(root string) {
 	if _, err := os.Stat(root); err == nil {
 		return
 	}
-	names := []string{"Looking Glass", "Persephone", "Cyclicus"}
+	names := []string{"Mercury", "Looking Glass", "Persephone", "Cyclicus"}
 	if runtime.GOOS != "windows" {
-		names = []string{".looking-glass", ".persephone", ".cyclicus"}
+		names = []string{".mercury", ".looking-glass", ".persephone", ".cyclicus"}
 	}
 	for _, n := range names {
 		old := filepath.Join(filepath.Dir(root), n)

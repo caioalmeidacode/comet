@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"mercury/internal/server"
-	"mercury/internal/sound"
-	"mercury/internal/studio"
+	"comet/internal/server"
+	"comet/internal/sound"
+	"comet/internal/studio"
 )
 
 func registerTracks(handle func(string, handler)) {

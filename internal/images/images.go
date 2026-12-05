@@ -13,7 +13,7 @@ import (
 	"os"
 	"sort"
 
-	"mercury/internal/pixels"
+	"comet/internal/pixels"
 )
 
 type Info struct {

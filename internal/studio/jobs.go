@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"mercury/internal/gifs"
-	"mercury/internal/images"
-	"mercury/internal/video"
+	"comet/internal/gifs"
+	"comet/internal/images"
+	"comet/internal/video"
 )
 
 type OptimizeRequest struct {

@@ -8,10 +8,10 @@ import (
 	"sync"
 	"time"
 
-	"mercury/internal/media"
-	"mercury/internal/sound"
-	"mercury/internal/video"
-	"mercury/internal/wasapi"
+	"comet/internal/media"
+	"comet/internal/sound"
+	"comet/internal/video"
+	"comet/internal/wasapi"
 )
 
 type vframe struct {

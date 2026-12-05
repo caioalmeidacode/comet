@@ -106,8 +106,8 @@ func iconResources(ico []byte) ([]res, error) {
 
 const manifest = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="Mercury" version="1.0.0.0" processorArchitecture="*"/>
-  <description>Mercury</description>
+  <assemblyIdentity type="win32" name="Comet" version="1.0.0.0" processorArchitecture="*"/>
+  <description>Comet</description>
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>
       <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
@@ -122,7 +122,7 @@ const manifest = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 </assembly>`
 
 func main() {
-	ico, err := os.ReadFile("assets/mercury.ico")
+	ico, err := os.ReadFile("assets/comet.ico")
 	if err != nil {
 		panic(err)
 	}
@@ -131,13 +131,13 @@ func main() {
 		panic(err)
 	}
 	resources = append(resources, res{rtVersion, 1, versionInfo(1, 0, 0, [][2]string{
-		{"CompanyName", "Mercury"},
-		{"FileDescription", "Mercury"},
+		{"CompanyName", "Comet"},
+		{"FileDescription", "Comet"},
 		{"FileVersion", "1.0.0"},
-		{"InternalName", "Mercury"},
-		{"LegalCopyright", "Mercury"},
-		{"OriginalFilename", "Mercury.exe"},
-		{"ProductName", "Mercury"},
+		{"InternalName", "Comet"},
+		{"LegalCopyright", "Comet"},
+		{"OriginalFilename", "Comet.exe"},
+		{"ProductName", "Comet"},
 		{"ProductVersion", "1.0.0"},
 	})})
 	resources = append(resources, res{rtManifest, 1, []byte(manifest)})
@@ -261,7 +261,7 @@ func main() {
 	obj.WriteByte(0)
 	le32(&obj, 4)
 
-	if err := os.WriteFile("cmd/mercury/rsrc_windows_amd64.syso", obj.Bytes(), 0o644); err != nil {
+	if err := os.WriteFile("cmd/comet/rsrc_windows_amd64.syso", obj.Bytes(), 0o644); err != nil {
 		panic(err)
 	}
 	fmt.Printf("rsrc_windows_amd64.syso: %d bytes, %d resources\n", obj.Len(), len(leaves))

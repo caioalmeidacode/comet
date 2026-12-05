@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"mercury/internal/events"
-	"mercury/internal/server"
-	"mercury/internal/studio"
+	"comet/internal/events"
+	"comet/internal/server"
+	"comet/internal/studio"
 )
 
 type StateView struct {
@@ -35,7 +35,7 @@ func ok(w http.ResponseWriter) { server.WriteJSON(w, map[string]bool{"ok": true}
 func Register(mux *http.ServeMux, token string) {
 	auth := func(h handler) handler {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if r.Header.Get("X-Mercury") != token && r.URL.Query().Get("t") != token {
+			if r.Header.Get("X-Comet") != token && r.URL.Query().Get("t") != token {
 				server.WriteError(w, 403, "não autorizado")
 				return
 			}
@@ -52,7 +52,7 @@ func Register(mux *http.ServeMux, token string) {
 	}
 
 	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) {
-		server.WriteJSON(w, map[string]string{"app": "mercury"})
+		server.WriteJSON(w, map[string]string{"app": "comet"})
 	})
 
 	handle("GET /api/state", func(w http.ResponseWriter, r *http.Request) { server.WriteJSON(w, state()) })

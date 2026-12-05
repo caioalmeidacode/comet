@@ -8,10 +8,10 @@ import (
 	"strings"
 	"sync"
 
-	"mercury/internal/gifs"
-	"mercury/internal/images"
-	"mercury/internal/media"
-	"mercury/internal/studio"
+	"comet/internal/gifs"
+	"comet/internal/images"
+	"comet/internal/media"
+	"comet/internal/studio"
 )
 
 type File struct {

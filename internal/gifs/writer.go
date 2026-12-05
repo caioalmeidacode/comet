@@ -6,7 +6,7 @@ import (
 	"encoding/binary"
 	"io"
 
-	"mercury/internal/pixels"
+	"comet/internal/pixels"
 )
 
 type writer struct {

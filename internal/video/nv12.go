@@ -1,6 +1,6 @@
 package video
 
-import "mercury/internal/pixels"
+import "comet/internal/pixels"
 
 const (
 	yr, yg, yb = 47, 157, 16

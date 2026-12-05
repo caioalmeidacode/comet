@@ -1,4 +1,4 @@
-const Planet = (() => {
+const Comet = (() => {
   const items = new Set();
   let raf = 0;
   const P = [150, 106], R = 30, back = [-0.8, 0.6], across = [0.6, 0.8], tilt = -37 * Math.PI / 180;
