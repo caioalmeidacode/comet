@@ -6,7 +6,7 @@ import (
 	"encoding/binary"
 	"io"
 
-	"persephone/internal/pixels"
+	"lookingglass/internal/pixels"
 )
 
 type writer struct {

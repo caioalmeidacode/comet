@@ -8,10 +8,10 @@ import (
 	"strings"
 	"sync"
 
-	"persephone/internal/gifs"
-	"persephone/internal/images"
-	"persephone/internal/media"
-	"persephone/internal/studio"
+	"lookingglass/internal/gifs"
+	"lookingglass/internal/images"
+	"lookingglass/internal/media"
+	"lookingglass/internal/studio"
 )
 
 type File struct {

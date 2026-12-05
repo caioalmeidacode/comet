@@ -6,7 +6,7 @@ sessionStorage.setItem("pe_t", TOKEN);
 if (qs.has("t")) history.replaceState(null, "", "/");
 
 async function api(method, path, body, raw) {
-  const opt = { method, headers: { "X-Persephone": TOKEN } };
+  const opt = { method, headers: { "X-Looking-Glass": TOKEN } };
   if (raw) { opt.body = body; Object.assign(opt.headers, raw); }
   else if (body !== undefined) { opt.body = JSON.stringify(body); opt.headers["Content-Type"] = "application/json"; }
   const r = await fetch(path, opt);
@@ -129,10 +129,10 @@ function renderSidebar() {
   const sb = $("#sidebar");
   if (!$(".brand", sb)) {
     sb.innerHTML = `
-      <div class="brand"><canvas id="logo"></canvas><div><div class="word">Persephone</div><div class="ver mono" id="ver"></div></div></div>
+      <div class="brand"><canvas id="logo"></canvas><div><div class="word">Looking Glass</div><div class="ver mono" id="ver"></div></div></div>
       <nav class="nav" id="nav"></nav>
       <div class="side-status" id="side-status"></div>`;
-    Seeds.attach($("#logo"), { line: 1.2 });
+    Glass.attach($("#logo"), { line: 1.2 });
   }
   $("#ver").textContent = "v" + S.st.version;
   $("#nav").innerHTML = ORDER.filter(v => VIEWS[v]).map(v => {
@@ -167,11 +167,11 @@ function render(keepScroll) {
   d.bind();
   bindCards(main);
   placePills(main);
-  $$("canvas[data-seeds]", main).forEach(c => Seeds.attach(c, { speed: 0.7 }));
+  $$("canvas[data-glass]", main).forEach(c => Glass.attach(c, { speed: 0.7 }));
 }
 
 function emptyHTML(title, text) {
-  return `<div class="empty"><canvas data-seeds></canvas><h3>${esc(title)}</h3><p>${text}</p></div>`;
+  return `<div class="empty"><canvas data-glass></canvas><h3>${esc(title)}</h3><p>${text}</p></div>`;
 }
 
 function thumb(it) {
@@ -351,7 +351,7 @@ view("shot", {
       <div class="shot-btn static">${svg("external")}<b>Janela ativa</b><span>a janela em foco, sem fundo</span><kbd>Alt+PrtSc</kbd></div>
     </div>
     <div class="quick">
-      <div class="q" style="--i:0"><div class="ql">Usar a tecla Print Screen ${sw("pk", s.printKey)}</div><div class="hint">O Persephone assume a tecla enquanto estiver aberto, mesmo na bandeja.</div></div>
+      <div class="q" style="--i:0"><div class="ql">Usar a tecla Print Screen ${sw("pk", s.printKey)}</div><div class="hint">O Looking Glass assume a tecla enquanto estiver aberto, mesmo na bandeja.</div></div>
       <div class="q" style="--i:1"><div class="ql">Copiar para a área de transferência ${sw("pc", s.shotClipboard)}</div><div class="hint">Cole com Ctrl+V no Discord, WhatsApp, Word ou onde quiser.</div></div>
       <div class="q" style="--i:2"><div class="ql">Salvar o arquivo ${sw("ps", s.shotSave)}</div><div class="hint">PNG na pasta dos arquivos, com data e hora no nome.</div></div>
     </div>
@@ -406,7 +406,7 @@ view("settings", {
       <div class="section" style="--i:2"><h3>${svg("music")}Áudio</h3><div class="desc">Formato padrão ao exportar do editor de áudio.</div>
         <div class="setting-row"><div><div class="sl">Formato</div><div class="sd">MP3 toca em tudo; M4A é menor; WAV não perde nada</div></div>${seg("d-afmt", [["mp3", "MP3"], ["m4a", "M4A"], ["wav", "WAV"]], s.audioFormat)}</div>
         <div class="setting-row"><div><div class="sl">Vídeo · duração máxima da gravação</div></div>${seg("d-vmin", [[15, "15 min"], [60, "1 h"], [180, "3 h"]], s.videoMinutes)}</div></div>
-      <div class="section" style="--i:3"><h3>${svg("record")}Atalhos</h3><div class="desc">Funcionam com o Persephone fechado na bandeja.</div>
+      <div class="section" style="--i:3"><h3>${svg("record")}Atalhos</h3><div class="desc">Funcionam com o Looking Glass fechado na bandeja.</div>
         <div class="keys">
           <div>${S.st.hotkey.split("+").map(k => `<kbd>${esc(k)}</kbd>`).join(" ")}</div><span>Nova gravação; durante a gravação, para e salva</span>
           <div><kbd>PrtSc</kbd></div><span>Print de uma região, janela ou tela</span>

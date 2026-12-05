@@ -12,8 +12,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"persephone/internal/events"
-	"persephone/internal/gifs"
+	"lookingglass/internal/events"
+	"lookingglass/internal/gifs"
 )
 
 type CaptureState struct {
@@ -116,7 +116,7 @@ func uniquePath(dir, name string) string {
 func editedName(name, ext string) string {
 	base := strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
 	if base == "" {
-		base = "Persephone"
+		base = "Looking Glass"
 	}
 	return base + " editado." + ext
 }
@@ -145,7 +145,7 @@ func (a *App) saveRecording(fs *gifs.Frames, progress func(float64)) (Item, erro
 		return Item{}, err
 	}
 	w, _ := fs.Size()
-	path := uniquePath(dir, timestampName("Persephone", "gif"))
+	path := uniquePath(dir, timestampName("Looking Glass", "gif"))
 	tmp := path + ".part"
 	f, err := os.Create(tmp)
 	if err != nil {

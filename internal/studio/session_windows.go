@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"time"
 
-	"persephone/internal/gifs"
+	"lookingglass/internal/gifs"
 )
 
 type button struct {
@@ -43,8 +43,8 @@ var (
 )
 
 func registerSessionClasses() {
-	registerClass("PersephoneBorder", borderProcCB, loadCursor(idcArrow))
-	registerClass("PersephoneBar", barProcCB, loadCursor(idcArrow))
+	registerClass("LookingGlassBorder", borderProcCB, loadCursor(idcArrow))
+	registerClass("LookingGlassBar", barProcCB, loadCursor(idcArrow))
 }
 
 func sessionActive() bool { return active != nil }
@@ -57,7 +57,7 @@ func openSession(region rect, minimized bool) {
 	s := &captureSession{region: region, phase: "ready", hover: -1, minimized: minimized}
 	t := borderWidth()
 	outer := rect{region.left - t, region.top - t, region.right + t, region.bottom + t}
-	s.border = createWindow(wsExTopmost|wsExToolWindow|wsExLayered|wsExTransparent|wsExNoActivate, "PersephoneBorder", outer.left, outer.top, outer.w(), outer.h())
+	s.border = createWindow(wsExTopmost|wsExToolWindow|wsExLayered|wsExTransparent|wsExNoActivate, "LookingGlassBorder", outer.left, outer.top, outer.w(), outer.h())
 	procSetLayeredWindowAttributes.Call(s.border, 0, 255, 2)
 	o, _, _ := procCreateRectRgn.Call(0, 0, uintptr(outer.w()), uintptr(outer.h()))
 	in, _, _ := procCreateRectRgn.Call(uintptr(t), uintptr(t), uintptr(t+region.w()), uintptr(t+region.h()))
@@ -65,7 +65,7 @@ func openSession(region rect, minimized bool) {
 	procDeleteObject.Call(in)
 	procSetWindowRgn.Call(s.border, o, 1)
 	excludeFromCapture(s.border)
-	s.bar = createWindow(wsExTopmost|wsExToolWindow, "PersephoneBar", 0, 0, 10, 10)
+	s.bar = createWindow(wsExTopmost|wsExToolWindow, "LookingGlassBar", 0, 0, 10, 10)
 	excludeFromCapture(s.bar)
 	active = s
 	s.layout()
@@ -267,13 +267,13 @@ func (s *captureSession) begin(format string, cfg Settings) error {
 		return err
 	}
 	ow, oh := videoSize(w, h)
-	path := uniquePath(dir, timestampName("Persephone", "mp4"))
+	path := uniquePath(dir, timestampName("Looking Glass", "mp4"))
 	vs, err := newVideoSink(path, ow, oh, cfg.FPS, cfg.VideoQuality, cfg.SystemAudio, cfg.Microphone)
 	if err != nil {
 		return err
 	}
 	if vs.warning != "" {
-		notify("Persephone", vs.warning)
+		notify("Looking Glass", vs.warning)
 	}
 	s.sink, s.vsink = vs, vs
 	rec, err := startRecorder(s.region, ow, oh, vs, cfg.FPS, cfg.VideoMinutes*60_000, cfg.Cursor)
@@ -369,7 +369,7 @@ func (s *captureSession) togglePause() {
 func (s *captureSession) savePNG() {
 	c := grabScreen(s.region)
 	if c == nil {
-		notify("Persephone", "Não foi possível capturar a região.")
+		notify("Looking Glass", "Não foi possível capturar a região.")
 		return
 	}
 	img := canvasImage(c, rect{0, 0, s.region.w(), s.region.h()})

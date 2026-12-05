@@ -11,7 +11,7 @@ import (
 	"time"
 	"unsafe"
 
-	"persephone/internal/com"
+	"lookingglass/internal/com"
 )
 
 type Capture struct {

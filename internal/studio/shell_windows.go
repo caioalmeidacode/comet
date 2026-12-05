@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	windowTitle  = "Persephone"
+	windowTitle  = "Looking Glass"
 	browserClass = "Chrome_WidgetWin_1"
 )
 
@@ -38,13 +38,13 @@ func knownFolder(id *[16]byte) string {
 
 func defaultOutputDir() string {
 	if p := knownFolder(&folderPictures); p != "" {
-		return filepath.Join(p, "Persephone")
+		return filepath.Join(p, "Looking Glass")
 	}
-	return filepath.Join(os.Getenv("USERPROFILE"), "Pictures", "Persephone")
+	return filepath.Join(os.Getenv("USERPROFILE"), "Pictures", "Looking Glass")
 }
 
 func AcquireSingleInstance() bool {
-	h, _, err := procCreateMutexW.Call(0, 0, ptrOf(utf16Ptr(`Local\PersephoneApp`)))
+	h, _, err := procCreateMutexW.Call(0, 0, ptrOf(utf16Ptr(`Local\LookingGlassApp`)))
 	if h == 0 {
 		return true
 	}
@@ -215,6 +215,6 @@ func fixWindowIcons() {
 }
 
 func Fatal(msg string) {
-	procMessageBoxW.Call(0, ptrOf(utf16Ptr(msg)), ptrOf(utf16Ptr("Persephone")), 0x10)
+	procMessageBoxW.Call(0, ptrOf(utf16Ptr(msg)), ptrOf(utf16Ptr("Looking Glass")), 0x10)
 	os.Exit(1)
 }

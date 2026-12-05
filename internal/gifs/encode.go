@@ -6,7 +6,7 @@ import (
 	"io"
 	"math"
 
-	"persephone/internal/pixels"
+	"lookingglass/internal/pixels"
 )
 
 type Source interface {

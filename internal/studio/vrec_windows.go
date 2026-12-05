@@ -8,10 +8,10 @@ import (
 	"sync"
 	"time"
 
-	"persephone/internal/media"
-	"persephone/internal/sound"
-	"persephone/internal/video"
-	"persephone/internal/wasapi"
+	"lookingglass/internal/media"
+	"lookingglass/internal/sound"
+	"lookingglass/internal/video"
+	"lookingglass/internal/wasapi"
 )
 
 type vframe struct {

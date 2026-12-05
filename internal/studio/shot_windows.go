@@ -17,7 +17,7 @@ import (
 	"time"
 	"unsafe"
 
-	"persephone/internal/events"
+	"lookingglass/internal/events"
 )
 
 const (
@@ -125,7 +125,7 @@ func shotScreens() {
 	vs := virtualScreen()
 	c := grabScreen(vs)
 	if c == nil {
-		notify("Persephone", "Não foi possível capturar a tela.")
+		notify("Looking Glass", "Não foi possível capturar a tela.")
 		return
 	}
 	img := canvasImage(c, rect{0, 0, vs.w(), vs.h()})
@@ -305,7 +305,7 @@ func setPrintHook(on bool) {
 	if on && hookHandle == 0 {
 		hookHandle, _, _ = procSetWindowsHookExW.Call(whKeyboardLL, keyboardCB, moduleHandle(), 0)
 		if hookHandle == 0 {
-			notify("Print Screen indisponível", "O Windows não deixou o Persephone usar a tecla Print Screen.")
+			notify("Print Screen indisponível", "O Windows não deixou o Looking Glass usar a tecla Print Screen.")
 		}
 	} else if !on && hookHandle != 0 {
 		procUnhookWindowsHookEx.Call(hookHandle)

@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"persephone/internal/gifs"
-	"persephone/internal/images"
-	"persephone/internal/video"
+	"lookingglass/internal/gifs"
+	"lookingglass/internal/images"
+	"lookingglass/internal/video"
 )
 
 type OptimizeRequest struct {

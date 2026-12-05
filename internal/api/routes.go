@@ -10,10 +10,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"persephone/internal/app"
-	"persephone/internal/events"
-	"persephone/internal/server"
-	"persephone/internal/studio"
+	"lookingglass/internal/app"
+	"lookingglass/internal/events"
+	"lookingglass/internal/server"
+	"lookingglass/internal/studio"
 )
 
 type StateView struct {
@@ -37,7 +37,7 @@ func ok(w http.ResponseWriter) { server.WriteJSON(w, map[string]bool{"ok": true}
 func Register(mux *http.ServeMux, token string) {
 	auth := func(h handler) handler {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if r.Header.Get("X-Persephone") != token && r.URL.Query().Get("t") != token {
+			if r.Header.Get("X-Looking-Glass") != token && r.URL.Query().Get("t") != token {
 				server.WriteError(w, 403, "não autorizado")
 				return
 			}
@@ -54,7 +54,7 @@ func Register(mux *http.ServeMux, token string) {
 	}
 
 	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) {
-		server.WriteJSON(w, map[string]string{"app": "persephone", "version": app.Version})
+		server.WriteJSON(w, map[string]string{"app": "looking-glass", "version": app.Version})
 	})
 
 	handle("GET /api/state", func(w http.ResponseWriter, r *http.Request) { server.WriteJSON(w, state()) })

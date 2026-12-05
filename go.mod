@@ -1,3 +1,3 @@
-module persephone
+module lookingglass
 
 go 1.24

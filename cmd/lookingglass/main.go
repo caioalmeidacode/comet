@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"persephone/internal/api"
-	"persephone/internal/server"
-	"persephone/internal/studio"
-	"persephone/web"
+	"lookingglass/internal/api"
+	"lookingglass/internal/server"
+	"lookingglass/internal/studio"
+	"lookingglass/web"
 )
 
 func main() {

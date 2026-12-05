@@ -9,9 +9,9 @@ import (
 	"sort"
 	"time"
 
-	"persephone/internal/media"
-	"persephone/internal/pixels"
-	"persephone/internal/sound"
+	"lookingglass/internal/media"
+	"lookingglass/internal/pixels"
+	"lookingglass/internal/sound"
 )
 
 type Rect struct {

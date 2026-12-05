@@ -13,7 +13,7 @@ import (
 	"os"
 	"sort"
 
-	"persephone/internal/pixels"
+	"lookingglass/internal/pixels"
 )
 
 type Info struct {

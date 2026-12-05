@@ -6,8 +6,8 @@ import (
 	"os"
 	"time"
 
-	"persephone/internal/media"
-	"persephone/internal/sound"
+	"lookingglass/internal/media"
+	"lookingglass/internal/sound"
 )
 
 type Track struct {

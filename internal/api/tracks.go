@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"persephone/internal/server"
-	"persephone/internal/sound"
-	"persephone/internal/studio"
+	"lookingglass/internal/server"
+	"lookingglass/internal/sound"
+	"lookingglass/internal/studio"
 )
 
 func registerTracks(handle func(string, handler)) {

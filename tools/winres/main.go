@@ -106,8 +106,8 @@ func iconResources(ico []byte) ([]res, error) {
 
 const manifest = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="Persephone" version="1.0.0.0" processorArchitecture="*"/>
-  <description>Persephone</description>
+  <assemblyIdentity type="win32" name="LookingGlass" version="1.0.0.0" processorArchitecture="*"/>
+  <description>Looking Glass</description>
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>
       <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
@@ -122,7 +122,7 @@ const manifest = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 </assembly>`
 
 func main() {
-	ico, err := os.ReadFile("assets/persephone.ico")
+	ico, err := os.ReadFile("assets/lookingglass.ico")
 	if err != nil {
 		panic(err)
 	}
@@ -131,13 +131,13 @@ func main() {
 		panic(err)
 	}
 	resources = append(resources, res{rtVersion, 1, versionInfo(1, 0, 0, [][2]string{
-		{"CompanyName", "Persephone"},
-		{"FileDescription", "Persephone"},
+		{"CompanyName", "Looking Glass"},
+		{"FileDescription", "Looking Glass"},
 		{"FileVersion", "1.0.0"},
-		{"InternalName", "Persephone"},
-		{"LegalCopyright", "Persephone"},
-		{"OriginalFilename", "Persephone.exe"},
-		{"ProductName", "Persephone"},
+		{"InternalName", "LookingGlass"},
+		{"LegalCopyright", "Looking Glass"},
+		{"OriginalFilename", "LookingGlass.exe"},
+		{"ProductName", "Looking Glass"},
 		{"ProductVersion", "1.0.0"},
 	})})
 	resources = append(resources, res{rtManifest, 1, []byte(manifest)})
@@ -261,7 +261,7 @@ func main() {
 	obj.WriteByte(0)
 	le32(&obj, 4)
 
-	if err := os.WriteFile("cmd/persephone/rsrc_windows_amd64.syso", obj.Bytes(), 0o644); err != nil {
+	if err := os.WriteFile("cmd/lookingglass/rsrc_windows_amd64.syso", obj.Bytes(), 0o644); err != nil {
 		panic(err)
 	}
 	fmt.Printf("rsrc_windows_amd64.syso: %d bytes, %d resources\n", obj.Len(), len(leaves))
