@@ -89,7 +89,11 @@ func pen(color uintptr, width int32) uintptr {
 	return p
 }
 
-func roundBox(dc uintptr, r rect, radius int32, fillColor, border uintptr, hasBorder bool) {
+func chamfer(r rect, cut int32) [6]point {
+	return [6]point{{r.left + cut, r.top}, {r.right, r.top}, {r.right, r.bottom - cut}, {r.right - cut, r.bottom}, {r.left, r.bottom}, {r.left, r.top + cut}}
+}
+
+func cutBox(dc uintptr, r rect, cut int32, fillColor, border uintptr, hasBorder bool) {
 	b := brush(fillColor)
 	p := pen(fillColor, 1)
 	if hasBorder {
@@ -97,7 +101,8 @@ func roundBox(dc uintptr, r rect, radius int32, fillColor, border uintptr, hasBo
 	}
 	ob, _, _ := procSelectObject.Call(dc, b)
 	op, _, _ := procSelectObject.Call(dc, p)
-	procRoundRect.Call(dc, uintptr(r.left), uintptr(r.top), uintptr(r.right), uintptr(r.bottom), uintptr(radius), uintptr(radius))
+	corners := chamfer(rect{r.left, r.top, r.right - 1, r.bottom - 1}, cut)
+	procPolygon.Call(dc, ptrOf(&corners[0]), uintptr(len(corners)))
 	procSelectObject.Call(dc, ob)
 	procSelectObject.Call(dc, op)
 }

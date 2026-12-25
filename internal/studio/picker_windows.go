@@ -246,7 +246,7 @@ func (p *picker) paint(hdc uintptr) {
 			lx = l.left + px(10)
 		}
 		lx = min(max(lx, 0), p.vs.w()-lw)
-		roundBox(b, rect{lx, ly, lx + lw, ly + lh}, px(10), rgbColor(255, 255, 255), 0, false)
+		cutBox(b, rect{lx, ly, lx + lw, ly + lh}, px(6), rgbColor(255, 255, 255), 0, false)
 		drawText(b, label, rect{lx, ly, lx + lw, ly + lh}, f, rgbColor(0, 0, 0), dtCenter)
 	}
 	if !p.dragging {
@@ -269,7 +269,7 @@ func (p *picker) paint(hdc uintptr) {
 	if ok && hy+hh > p.local(sel).top && p.local(sel).top < mon.top+px(80) {
 		hy = mon.bottom - hh - px(24)
 	}
-	roundBox(b, rect{hx, hy, hx + hw, hy + hh}, px(14), rgbColor(14, 14, 14), rgbColor(60, 60, 60), true)
+	cutBox(b, rect{hx, hy, hx + hw, hy + hh}, px(10), rgbColor(14, 14, 14), rgbColor(60, 60, 60), true)
 	drawText(b, hint, rect{hx, hy, hx + hw, hy + hh}, f, rgbColor(235, 235, 235), dtCenter)
 	blit(hdc, 0, 0, p.vs.w(), p.vs.h(), b, 0, 0)
 }

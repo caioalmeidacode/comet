@@ -154,7 +154,8 @@ func (s *captureSession) place() {
 		x = min(max(r.right-s.w-s.px(16), vs.left), vs.right-s.w)
 	}
 	procSetWindowPos.Call(s.bar, hwndTopmost, uintptr(x), uintptr(y), uintptr(s.w), uintptr(s.h), swpNoActivate)
-	rgn, _, _ := procCreateRoundRectRgn.Call(0, 0, uintptr(s.w+1), uintptr(s.h+1), uintptr(s.px(16)), uintptr(s.px(16)))
+	corners := chamfer(rect{0, 0, s.w, s.h}, s.px(12))
+	rgn, _, _ := procCreatePolygonRgn.Call(ptrOf(&corners[0]), uintptr(len(corners)), 1)
 	procSetWindowRgn.Call(s.bar, rgn, 1)
 }
 
@@ -166,7 +167,7 @@ func (s *captureSession) paint(hdc uintptr) {
 	defer c.free()
 	dc := c.dc
 	fill(dc, rect{0, 0, s.w, s.h}, rgbColor(11, 11, 11))
-	roundBox(dc, rect{0, 0, s.w, s.h}, s.px(16), rgbColor(11, 11, 11), rgbColor(48, 48, 48), true)
+	cutBox(dc, rect{0, 0, s.w, s.h}, s.px(12), rgbColor(11, 11, 11), rgbColor(48, 48, 48), true)
 	f := font(s.px(13), 600)
 	for i, b := range s.buttons {
 		bg, fg := rgbColor(28, 28, 28), rgbColor(242, 242, 242)
@@ -178,7 +179,7 @@ func (s *captureSession) paint(hdc uintptr) {
 		} else if i == s.hover {
 			bg = rgbColor(48, 48, 48)
 		}
-		roundBox(dc, b.r, s.px(10), bg, 0, false)
+		cutBox(dc, b.r, s.px(6), bg, 0, false)
 		drawText(dc, b.label, b.r, f, fg, dtCenter)
 	}
 	sx := s.px(8)
