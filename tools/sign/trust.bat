@@ -7,19 +7,11 @@ if not exist "%CERT%" (
   pause
   exit /b 1
 )
-net session >nul 2>&1
+powershell -NoProfile -Command "$ErrorActionPreference = 'Stop'; $q = [char]34; $cert = $q + $env:CERT + $q; $p = Start-Process cmd.exe -Verb RunAs -Wait -PassThru -ArgumentList ('/c ' + $q + 'certutil -f -addstore Root ' + $cert + ' && certutil -f -addstore TrustedPublisher ' + $cert + $q); exit $p.ExitCode"
 if errorlevel 1 (
-  powershell -NoProfile -Command "Start-Process -Verb RunAs -FilePath '%~f0' -ArgumentList '\"%CERT%\"'"
-  exit /b
+  echo The certificate was not installed.
+  pause
+  exit /b 1
 )
-certutil -f -addstore Root "%CERT%" || goto failed
-certutil -f -addstore TrustedPublisher "%CERT%" || goto failed
-echo.
 echo Windows now recognizes carnaleffigy on this PC.
 pause
-exit /b
-:failed
-echo.
-echo The certificate was not installed.
-pause
-exit /b 1
