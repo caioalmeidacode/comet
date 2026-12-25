@@ -53,7 +53,7 @@ func onUI(f func()) {
 func guard(where string) {
 	if r := recover(); r != nil {
 		closeSession()
-		notify("Comet", "Algo deu errado em "+where+". A gravação foi encerrada com segurança.")
+		notify("Comet", "Something went wrong in "+where+". The recording was closed safely.")
 	}
 }
 
@@ -68,11 +68,11 @@ func RunPlatform(open, quit func()) {
 	registerSessionClasses()
 	mainHwnd, _, _ = procCreateWindowExW.Call(0, ptrOf(utf16Ptr("CometMain")), ptrOf(utf16Ptr("Comet")), 0, 0, 0, 0, 0, 0, 0, moduleHandle(), 0)
 	if mainHwnd == 0 {
-		Fatal("Não foi possível iniciar a interface nativa do Comet.")
+		Fatal("Could not start the native interface of Comet.")
 	}
 	taskbarMsg, _, _ = procRegisterWindowMessageW.Call(ptrOf(utf16Ptr("TaskbarCreated")))
 	if r, _, _ := procRegisterHotKey.Call(mainHwnd, hotkeyID, modControl|modShift|modNoRepeat, vkG); r == 0 {
-		notify("Atalho indisponível", HotkeyLabel+" já está em uso por outro programa. Use o botão Nova gravação.")
+		notify("Shortcut unavailable", HotkeyLabel+" is already used by another program. Use the shutter in the window.")
 	}
 	addTray()
 	setPrintHook(Default.Store.Get().PrintKey)
@@ -107,7 +107,7 @@ func drainUI() {
 		select {
 		case f := <-uiCalls:
 			func() {
-				defer guard("a interface")
+				defer guard("the interface")
 				f()
 			}()
 		default:
@@ -151,7 +151,7 @@ func hotkeyPressed() {
 	beginCapture(false)
 }
 
-var errCaptureBusy = errors.New("Já existe uma gravação em andamento.")
+var errCaptureBusy = errors.New("There is already a take in progress.")
 
 func StartCapture(fromUI bool) error {
 	res := make(chan error, 1)
@@ -196,7 +196,7 @@ func addTray() {
 	d := trayData()
 	d.uFlags = nifMessage | nifIcon | nifTip
 	d.hIcon = appIcon(metric(smCxSmIcon), metric(smCySmIcon))
-	copyUTF16(d.szTip[:], "Comet — "+HotkeyLabel+" grava, Print Screen captura")
+	copyUTF16(d.szTip[:], "Comet: "+HotkeyLabel+" records, Print Screen prints")
 	if r, _, _ := procShellNotifyIconW.Call(nimAdd, ptrOf(&d)); r != 0 {
 		trayAdded = true
 	}
@@ -236,15 +236,15 @@ func trayMenu(hwnd uintptr) {
 	defer procDestroyMenu.Call(m)
 	busy := sessionActive()
 	if busy {
-		procAppendMenuW.Call(m, mfString, menuCancel, ptrOf(utf16Ptr("Cancelar gravação")))
+		procAppendMenuW.Call(m, mfString, menuCancel, ptrOf(utf16Ptr("Cancel the take")))
 	} else {
-		procAppendMenuW.Call(m, mfString, menuCapture, ptrOf(utf16Ptr("Nova gravação\t"+HotkeyLabel)))
+		procAppendMenuW.Call(m, mfString, menuCapture, ptrOf(utf16Ptr("New take\t"+HotkeyLabel)))
 		procAppendMenuW.Call(m, mfString, menuShot, ptrOf(utf16Ptr("Print\tPrint Screen")))
 	}
-	procAppendMenuW.Call(m, mfString, menuOpen, ptrOf(utf16Ptr("Abrir Comet")))
-	procAppendMenuW.Call(m, mfString, menuFolder, ptrOf(utf16Ptr("Abrir pasta dos arquivos")))
+	procAppendMenuW.Call(m, mfString, menuOpen, ptrOf(utf16Ptr("Open Comet")))
+	procAppendMenuW.Call(m, mfString, menuFolder, ptrOf(utf16Ptr("Open the output folder")))
 	procAppendMenuW.Call(m, mfSeparator, 0, 0)
-	procAppendMenuW.Call(m, mfString, menuQuit, ptrOf(utf16Ptr("Sair")))
+	procAppendMenuW.Call(m, mfString, menuQuit, ptrOf(utf16Ptr("Quit")))
 	pt := cursorPos()
 	procSetForegroundWindow.Call(hwnd)
 	cmd, _, _ := procTrackPopupMenu.Call(m, tpmReturnCmd|tpmRightButton|tpmBottomAlign, uintptr(pt.x), uintptr(pt.y), 0, hwnd, 0)

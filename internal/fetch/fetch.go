@@ -68,22 +68,22 @@ func failure(stderr string, err error) error {
 	if err != nil {
 		return err
 	}
-	return errors.New("o yt-dlp não conseguiu ler esse link")
+	return errors.New("yt-dlp could not read this link")
 }
 
 func friendly(msg string) string {
 	low := strings.ToLower(msg)
 	switch {
 	case strings.Contains(low, "unsupported url"):
-		return "esse site ou link não é suportado"
+		return "this site or link is not supported"
 	case strings.Contains(low, "private video"):
-		return "o vídeo é privado"
+		return "the video is private"
 	case strings.Contains(low, "video unavailable"), strings.Contains(low, "not available"):
-		return "o vídeo não está disponível"
+		return "the video is not available"
 	case strings.Contains(low, "sign in to confirm your age"):
-		return "o vídeo tem restrição de idade e pede login"
+		return "the video is age restricted and asks for a login"
 	case strings.Contains(low, "unable to download webpage"), strings.Contains(low, "getaddrinfo"):
-		return "sem conexão com o site"
+		return "no connection to the site"
 	}
 	if i := strings.Index(msg, "] "); strings.HasPrefix(msg, "[") && i > 0 {
 		msg = msg[i+2:]
@@ -108,7 +108,7 @@ func currentID(link string) string {
 func (t *Tools) Probe(ctx context.Context, link string) (Info, error) {
 	link = strings.TrimSpace(link)
 	if link == "" {
-		return Info{}, errors.New("cole um link")
+		return Info{}, errors.New("paste a link")
 	}
 	var out, errb bytes.Buffer
 	cmd := t.command(ctx, "-J", "--flat-playlist", "--no-warnings", "--", link)
@@ -134,7 +134,7 @@ func (t *Tools) Probe(ctx context.Context, link string) (Info, error) {
 		} `json:"entries"`
 	}
 	if err := json.Unmarshal(out.Bytes(), &raw); err != nil {
-		return Info{}, errors.New("resposta inesperada do yt-dlp")
+		return Info{}, errors.New("unexpected answer from yt-dlp")
 	}
 	info := Info{URL: link, Title: raw.Title, Site: raw.Extractor, Current: currentID(link)}
 	if raw.Type != "playlist" {
@@ -159,7 +159,7 @@ func (t *Tools) Probe(ctx context.Context, link string) (Info, error) {
 		info.Entries = append(info.Entries, Entry{ID: e.ID, Title: title, URL: u, Duration: e.Duration, Index: i + 1})
 	}
 	if len(info.Entries) == 0 {
-		return Info{}, errors.New("a playlist está vazia ou é privada")
+		return Info{}, errors.New("the playlist is empty or private")
 	}
 	return info, nil
 }
@@ -285,7 +285,7 @@ func results(dir string) ([]string, error) {
 		out = append(out, filepath.Join(dir, e.Name()))
 	}
 	if len(out) == 0 {
-		return nil, errors.New("o download terminou sem gerar arquivo")
+		return nil, errors.New("the download ended without a file")
 	}
 	return out, nil
 }

@@ -87,24 +87,24 @@ func (s *captureSession) layout() {
 	switch s.phase {
 	case "ready":
 		def := Default.Store.Get().Format
-		s.buttons = []button{{id: "mp4", label: "●  Vídeo", primary: def != "gif"}, {id: "gif", label: "●  GIF", primary: def == "gif"}, {id: "png", label: "Print"}, {id: "redo", label: "Refazer"}, {id: "close", label: "✕"}}
+		s.buttons = []button{{id: "mp4", label: "●  Video", primary: def != "gif"}, {id: "gif", label: "●  GIF", primary: def == "gif"}, {id: "png", label: "Print"}, {id: "redo", label: "Redo"}, {id: "close", label: "✕"}}
 		s.status = fmt.Sprintf("%d × %d", s.region.w(), s.region.h())
 	case "recording", "paused":
-		pause := "Pausar"
+		pause := "Pause"
 		if s.phase == "paused" {
-			pause = "Continuar"
+			pause = "Resume"
 		}
-		s.buttons = []button{{id: "rec", label: "■  Parar", primary: true}, {id: "pause", label: pause}, {id: "close", label: "✕"}}
+		s.buttons = []button{{id: "rec", label: "■  Stop", primary: true}, {id: "pause", label: pause}, {id: "close", label: "✕"}}
 		if s.rec != nil {
-			s.status = clock(s.rec.elapsed()) + "  ·  " + fmt.Sprint(s.rec.frames()) + " quadros"
+			s.status = clock(s.rec.elapsed()) + "  ·  " + fmt.Sprint(s.rec.frames()) + " frames"
 			if s.vsink != nil {
-				s.status = clock(s.rec.elapsed()) + "  ·  vídeo"
+				s.status = clock(s.rec.elapsed()) + "  ·  video"
 				if s.vsink.audio {
-					s.status += " com som"
+					s.status += " with sound"
 				}
 			}
 			if s.phase == "paused" {
-				s.status = "Pausado  ·  " + clock(s.rec.elapsed())
+				s.status = "Paused  ·  " + clock(s.rec.elapsed())
 			}
 		}
 	default:
@@ -236,7 +236,7 @@ func (s *captureSession) toggleRecord(format string) {
 			format = cfg.Format
 		}
 		if err := s.begin(format, cfg); err != nil {
-			notify("Não foi possível gravar", err.Error())
+			notify("Could not record", err.Error())
 			closeSession()
 			return
 		}
@@ -287,17 +287,17 @@ func (s *captureSession) begin(format string, cfg Settings) error {
 func (s *captureSession) finish() {
 	rec := s.rec
 	s.setPhase("encoding")
-	s.status = "Finalizando…"
+	s.status = "Finishing…"
 	s.layout()
 	go func() {
 		err := rec.stop()
 		if err == nil && rec.frames() < 2 {
-			err = fmt.Errorf("gravação curta demais")
+			err = fmt.Errorf("the take is too short")
 		}
 		if err != nil {
 			s.sink.Remove()
 			onUI(func() {
-				notify("Gravação descartada", err.Error())
+				notify("Take discarded", err.Error())
 				closeSession()
 			})
 			return
@@ -311,7 +311,7 @@ func (s *captureSession) finish() {
 			it, err = Default.saveRecording(store, func(v float64) {
 				onUI(func() {
 					if active == s {
-						s.status = fmt.Sprintf("Gerando GIF  %d%%", int(v*100))
+						s.status = fmt.Sprintf("Writing GIF  %d%%", int(v*100))
 						s.layout()
 						st := Default.Capture()
 						st.Progress = v
@@ -323,17 +323,17 @@ func (s *captureSession) finish() {
 		}
 		onUI(func() {
 			if err != nil {
-				notify("Falha ao salvar", err.Error())
+				notify("Could not save", err.Error())
 				closeSession()
 				return
 			}
-			title := "GIF salvo"
+			title := "GIF saved"
 			if s.vsink != nil {
-				title = "Vídeo salvo"
+				title = "Video saved"
 			}
 			notify(title, fmt.Sprintf("%s · %s", it.Name, humanBytes(it.Bytes)))
 			if active == s {
-				s.status = "Salvo  ·  " + humanBytes(it.Bytes)
+				s.status = "Saved  ·  " + humanBytes(it.Bytes)
 				s.layout()
 			}
 			time.AfterFunc(900*time.Millisecond, func() {
@@ -369,7 +369,7 @@ func (s *captureSession) togglePause() {
 func (s *captureSession) savePNG() {
 	c := grabScreen(s.region)
 	if c == nil {
-		notify("Comet", "Não foi possível capturar a região.")
+		notify("Comet", "Could not capture the region.")
 		return
 	}
 	img := canvasImage(c, rect{0, 0, s.region.w(), s.region.h()})
@@ -436,7 +436,7 @@ func (s *captureSession) tick() {
 }
 
 func borderWndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
-	defer guard("a borda")
+	defer guard("the frame")
 	if msg == wmPaint {
 		var ps paintStruct
 		hdc, _, _ := procBeginPaint.Call(hwnd, ptrOf(&ps))
@@ -470,7 +470,7 @@ func (s *captureSession) buttonAt(x, y int32) int {
 }
 
 func barWndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
-	defer guard("a barra de gravação")
+	defer guard("the recording bar")
 	s := active
 	if s == nil || s.bar != hwnd {
 		r, _, _ := procDefWindowProcW.Call(hwnd, msg, wParam, lParam)

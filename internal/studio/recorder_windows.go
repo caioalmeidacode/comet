@@ -99,7 +99,7 @@ func (r *recorder) loop(ready chan error) {
 	}()
 	defer func() {
 		if p := recover(); p != nil && r.err == nil {
-			r.err = errors.New("a captura parou inesperadamente")
+			r.err = errors.New("the capture stopped unexpectedly")
 		}
 		close(r.queue)
 		<-writerDone
@@ -113,14 +113,14 @@ func (r *recorder) loop(ready chan error) {
 	w, h := r.region.w(), r.region.h()
 	c := newCanvas(w, h)
 	if c == nil {
-		ready <- errors.New("memória de vídeo insuficiente para essa região")
+		ready <- errors.New("not enough video memory for this region")
 		return
 	}
 	defer c.free()
 	out := c
 	if r.outW != w || r.outH != h {
 		if out = newCanvas(r.outW, r.outH); out == nil {
-			ready <- errors.New("memória de vídeo insuficiente para essa região")
+			ready <- errors.New("not enough video memory for this region")
 			return
 		}
 		defer out.free()
@@ -201,7 +201,7 @@ func (r *recorder) stop() error {
 	select {
 	case <-r.done:
 	case <-time.After(60 * time.Second):
-		return errors.New("a captura não respondeu")
+		return errors.New("the capture did not answer")
 	}
 	return r.err
 }

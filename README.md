@@ -6,19 +6,29 @@ Screen capture and digital editing for Windows in one app: video and GIF recordi
 
 | Module | What it does |
 | --- | --- |
-| Record | Frozen-screen region picker with window and monitor snapping; MP4 (H.264 + AAC, system sound and microphone mixed) or GIF; border and toolbar excluded from capture, pause, real system cursor, global hotkey |
+| Video, GIF | Frozen-screen region picker with window and monitor snapping; MP4 (H.264 + AAC, system sound and microphone mixed) or GIF; border and toolbar excluded from capture, pause, real system cursor, global hotkey |
 | Print | Takes over the Print Screen key: region, window or screen from a frozen frame, straight to the clipboard (DIB and PNG) and to the library |
 | Download | Video (MP4) or audio only (MP3) from a link, one item or any selection of a playlist; runs yt-dlp with FFmpeg and Deno, fetched on first use |
 | Optimize | Queue of GIFs, PNGs and JPEGs fitted under a size limit (MB) and a maximum side (px); output files get a random id |
-| Video | Trim, cut out spans, crop and scale; exports MP4 or GIF |
-| Audio | Waveform editor with undo: censor (fill, remove, mute, bleep), delete, keep, fades, gain, normalize; exports MP3, M4A or WAV |
-| Library | Every capture and export, with preview, copy to clipboard, reveal, open in an editor and delete |
+| Cut | Trim, cut out spans, crop and scale; exports MP4 or GIF |
+| Sound | Waveform editor with undo: censor (fill, remove, mute, bleep), delete, keep, fades, gain, normalize; exports MP3, M4A or WAV |
+| Contact sheet | Every capture and export, with preview, copy to clipboard, reveal, open in an editor and delete |
+
+## Interface
+
+The window is the back of a camera.
+
+| Part | Use |
+| --- | --- |
+| Viewfinder | State of the capture and its parameters; the shutter starts a take. In the editors it holds the file being worked on |
+| Mode strip | One mode per module, under the viewfinder |
+| Film | Every file, newest first, always in sight. In an editor a click loads the frame and the ones it cannot open are dimmed; elsewhere it opens the preview |
 
 ## Censor modes
 
 | Mode | Behaviour |
 | --- | --- |
-| Fill | Searches the whole track for the passage whose 1.5 s on each side best match the selection (40 log bands, 20 ms hop), aligns it to the sample by cross-correlation, matches its level and blends both edges with correlation-aware crossfades; the length is kept. `Outra opção` cycles through up to 8 donors |
+| Fill | Searches the whole track for the passage whose 1.5 s on each side best match the selection (40 log bands, 20 ms hop), aligns it to the sample by cross-correlation, matches its level and blends both edges with correlation-aware crossfades; the length is kept. *Another match* cycles through up to 8 donors |
 | Remove | Cuts the span and joins the sides at the phase that correlates best, with a 20 ms crossfade |
 | Mute | Fades the span to silence and back |
 | Bleep | Replaces the span with a 1 kHz tone |
@@ -28,7 +38,7 @@ Screen capture and digital editing for Windows in one app: video and GIF recordi
 | Output | Detail |
 | --- | --- |
 | MP4 | Media Foundation sink writer: H.264 High (hardware when offered), BT.709 limited range from an in-house BGRA to NV12 conversion, AAC 192 kbps |
-| GIF | One palette for the whole animation from the pixels that change; changed pixels only; serpentine Floyd–Steinberg per preset (`Nítido` 0, `Equilibrado` 0.55, `Degradês` 0.85); Lanczos-3 resize; size search over colors, frame step and width |
+| GIF | One palette for the whole animation from the pixels that change; changed pixels only; serpentine Floyd–Steinberg per preset (*Sharp* 0, *Balanced* 0.55, *Gradients* 0.85); Lanczos-3 resize; size search over colors, frame step and width |
 | PNG | Lossless (paletted when it has up to 256 colors), then 256, 128 and 64 color palettes with dither, then smaller dimensions; binary transparency kept |
 | JPEG | Highest quality between 35 and 92 that fits, then smaller dimensions; transparency flattened on white |
 | MP3, M4A, WAV | Windows MP3 encoder (320 kbps), AAC (192 kbps), PCM 16-bit |
@@ -79,6 +89,19 @@ Output: `dist/Comet.exe`. Windows resources (icon, version info, manifest with p
 go run tools/icon/main.go
 go run tools/winres/main.go
 ```
+
+## Signing
+
+`build.bat` signs the executable as `carnaleffigy` with a certificate of its own, created by the first build on the machine and shared by every app. `build.sh` signs only where the key exists.
+
+| Path | Content |
+| --- | --- |
+| `%APPDATA%\carnaleffigy\signing.key` | Private key, encrypted for the Windows user (DPAPI); never leaves the machine |
+| `%APPDATA%\carnaleffigy\carnaleffigy.cer` | Public certificate |
+
+`tools\sign\trust.bat` installs the certificate as trusted (administrator, once per PC). On another PC, copy the `.cer` there and drop it on `trust.bat`. Without that step Windows shows the publisher as unknown.
+
+The version is fixed at `33.25.12.7` in `tools/winres/main.go`.
 
 ## Flags
 
@@ -132,7 +155,8 @@ Data from `%LOCALAPPDATA%\Mercury`, `Looking Glass`, `Persephone` or `Cyclicus` 
 | `assets/` | Icon sources |
 | `tools/icon/` | Icon generator: `assets/icon.svg`, `assets/comet.ico`, `web/img` |
 | `tools/winres/` | Windows resource generator |
+| `tools/sign/` | Authenticode signer and the certificate installer (`trust.bat`) |
 
 ## License
 
-Fonts: Geist, SIL Open Font License (`web/fonts/LICENSE.txt`).
+Fonts: Barlow, Barlow Condensed and Geist Mono, SIL Open Font License (`web/fonts/LICENSE.txt`).

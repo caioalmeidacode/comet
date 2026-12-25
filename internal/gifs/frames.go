@@ -163,7 +163,7 @@ func (s *Frames) delay(i int) int {
 	return max(20, s.end-s.stamps[i])
 }
 
-var errCorrupt = errors.New("quadros da gravação corrompidos")
+var errCorrupt = errors.New("the recorded frames are damaged")
 
 func (s *Frames) Each(from, to int, fn func(i int, img *image.RGBA, ms int) error) error {
 	f, err := os.Open(s.path)

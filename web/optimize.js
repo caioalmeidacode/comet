@@ -17,14 +17,14 @@ const Opt = {
       if (this.sources.some(x => x.token === id)) continue;
       const r = await act(() => api("GET", `/api/files/${id}`));
       if (r && (r.type === "gif" || r.type === "image")) this.sources.push(r);
-      else if (r) toast(`${r.name}: só GIFs e imagens podem ser otimizados.`, "error");
+      else if (r) toast(`${r.name}: only GIFs and pictures can be optimized.`, "error");
     }
     if (S.view === "optimize") render(true);
   },
 
   async upload(files) {
     const ok = files.filter(f => /\.(gif|png|jpe?g)$/i.test(f.name) || /image\/(gif|png|jpeg)/.test(f.type));
-    if (ok.length < files.length) toast("Alguns arquivos foram ignorados: use GIF, PNG ou JPEG.", "error");
+    if (ok.length < files.length) toast("Some files were left out: use GIF, PNG or JPEG.", "error");
     this.uploading += ok.length;
     render(true);
     for (const f of ok) {
@@ -52,50 +52,41 @@ function presets(name, vals, cur, label) {
   return `<div class="presets" data-preset="${name}">${vals.map(v => `<button data-v="${v}" class="${+cur === v ? "on" : ""}">${label(v)}</button>`).join("")}</div>`;
 }
 
+const field = (label, hint, control) => `<div class="field"><div><b>${label}</b>${hint ? `<span>${hint}</span>` : ""}</div><div class="row">${control}</div></div>`;
+const dropHTML = (id, title, kinds, busy) => `<div class="drop" id="${id}"><b>${title}</b><span>or click to choose, or pick a frame from the film below</span><span class="mono">${kinds}</span>${busy ? working(busy) : ""}</div>`;
+
 view("optimize", {
-  label: "Otimizar", icon: "wand", gap: "Editar",
-  count: () => Object.values(S.jobs).filter(j => (j.kind === "gif" || j.kind === "image") && !j.done).length,
+  takes: it => it.type === "gif" || it.type === "image",
+  take: it => Opt.add([it.id]),
   html() {
     const o = Opt.limits(), src = Opt.sources;
     const gifs = src.filter(x => x.type === "gif").length, imgs = src.length - gifs;
-    const picks = S.st.library.filter(i => (i.type === "gif" || i.type === "image") && !src.some(x => x.token === i.id)).slice(0, 30);
     const jobs = Object.values(S.jobs).filter(j => j.kind === "gif" || j.kind === "image").sort((a, b) => b.created - a.created);
     const total = src.reduce((a, x) => a + x.bytes, 0);
-    return `
-    <div class="page-head"><div><h1>Otimizar</h1><div class="sub">Encolhe GIFs, PNGs e JPEGs para caber num limite de tamanho e de dimensões, com a melhor qualidade possível. Escolha quantos arquivos quiser: eles entram numa fila.</div></div></div>
-    <div class="opt">
-      <div class="panel">
-        <h3><span>Arquivos ${src.length ? `<span class="muted">· ${src.length} · ${bytes(total)}</span>` : ""}</span>${src.length ? `<button class="btn sm ghost" id="clear-src">${svg("x")}Limpar</button>` : ""}</h3>
-        <div class="drop ${src.length ? "slim" : ""}" id="drop">${svg("upload")}<b>Solte GIFs ou imagens aqui</b>ou clique para escolher vários${Opt.uploading ? `<div class="phase"><span class="dot live"></span>Carregando ${Opt.uploading}…</div>` : ""}</div>
-        ${src.length ? `<div class="srcs">${src.map((x, i) => `<div class="src"><div class="st"><img src="${media(x.token)}" alt=""></div><div class="sm"><div class="nm">${esc(x.name)}</div><div class="info mono">${x.type === "gif" ? "GIF" : (x.format || "imagem").toUpperCase()} · ${x.width}×${x.height}${x.frames > 1 ? ` · ${x.frames} quadros` : ""} · ${bytes(x.bytes)}</div></div><button class="btn sm ghost icon" data-rm="${i}" title="Tirar">${svg("x")}</button></div>`).join("")}</div>` : ""}
-        ${picks.length ? `<div class="head2" style="margin:18px 0 0"><span class="muted">Ou da biblioteca</span><button class="btn sm ghost" id="pick-all">Adicionar todos</button></div><div class="picklist">${picks.map(i => `<button data-pick="${esc(i.id)}" title="${esc(i.name)}"><img loading="lazy" src="${media(i.id)}" alt=""></button>`).join("")}</div>` : ""}
+    return `<div class="bench">
+      <div class="table">
+        ${dropHTML("drop", "Drop GIFs or pictures", "GIF PNG JPEG", Opt.uploading && `Loading ${Opt.uploading}…`)}
+        ${src.length ? `<div class="bar"><b>${src.length} ${src.length === 1 ? "file" : "files"}, ${bytes(total)}</b><span class="grow"></span><button class="btn sm" id="clear-src">Clear</button></div>
+        <div class="srcs">${src.map((x, i) => `<div class="src"><img src="${media(x.token)}" alt=""><b>${esc(x.name)}</b><span class="mono">${x.width}×${x.height}${x.frames > 1 ? `  ${x.frames} frames` : ""}  ${bytes(x.bytes)}</span><button class="btn sm icon" data-rm="${i}" title="Take out">${svg("x")}</button></div>`).join("")}</div>` : ""}
+        ${jobs.length ? `<div class="bar"><b>Queue</b><span class="grow"></span><button class="btn sm" id="open-folder">Open folder</button>${jobs.some(j => j.done) ? `<button class="btn sm" id="clear-jobs">Clear finished</button>` : ""}</div><div class="jobs">${jobs.map(jobRow).join("")}</div>` : ""}
       </div>
-      <div class="panel">
-        <h3>Limites</h3>
-        ${!src.length || gifs ? `<div class="sub-h">${svg("film")}GIFs</div>
-        <div class="field-row"><div><div class="fl">Tamanho máximo</div><div class="fd">0 deixa sem limite</div></div>
-          <div class="row">${presets("mb", [2, 5, 8, 0], o.mb, v => v ? v + " MB" : "∞")}<input class="input num" id="mb" type="number" min="0" step="0.5" value="${o.mb}"></div></div>
-        <div class="field-row"><div><div class="fl">Lado máximo</div><div class="fd">largura ou altura, em pixels</div></div>
-          <div class="row">${presets("px", [850, 640, 480, 0], o.px, v => v || "orig.")}<input class="input num" id="px" type="number" min="0" step="10" value="${o.px}"></div></div>
-        <div class="field-row"><div><div class="fl">Trecho</div><div class="fd">em segundos; vazio usa o GIF todo</div></div>
-          <div class="row"><input class="input num" id="start" placeholder="início" value="${esc(o.start)}"><input class="input num" id="end" placeholder="fim" value="${esc(o.end)}"></div></div>` : ""}
-        ${!src.length || imgs ? `<div class="sub-h">${svg("image")}Imagens</div>
-        <div class="field-row"><div><div class="fl">Tamanho máximo</div><div class="fd">0 só recomprime, sem perder nada</div></div>
-          <div class="row">${presets("imb", [0.5, 1, 2, 0], o.imb, v => v ? (v < 1 ? v * 1000 + " KB" : v + " MB") : "∞")}<input class="input num" id="imb" type="number" min="0" step="0.1" value="${o.imb}"></div></div>
-        <div class="field-row"><div><div class="fl">Lado máximo</div><div class="fd">largura ou altura, em pixels</div></div>
-          <div class="row">${presets("ipx", [1920, 1280, 800, 0], o.ipx, v => v || "orig.")}<input class="input num" id="ipx" type="number" min="0" step="10" value="${o.ipx}"></div></div>
-        <div class="field-row"><div><div class="fl">Formato</div><div class="fd">JPEG para fotos, PNG para telas e transparência</div></div>${seg("ifmt", [["", "Original"], ["png", "PNG"], ["jpeg", "JPEG"]], o.fmt)}</div>` : ""}
-        <div class="field-row"><div><div class="fl">Cores</div><div class="fd">nítido para interfaces, degradês para fotos e vídeo</div></div>${seg("odither", DITHER, o.dither)}</div>
-        <div class="go-row"><button class="btn primary" id="run" ${src.length ? "" : "disabled"}>${svg("wand")}${src.length > 1 ? `Otimizar ${src.length} arquivos` : "Otimizar"}</button></div>
+      <div class="controls">
+        ${!src.length || gifs ? `<h2>GIFs</h2>
+        ${field("Largest file", "", `${presets("mb", [2, 5, 8, 0], o.mb, v => v || "none")}<input class="input num" id="mb" aria-label="Largest GIF in MB" type="number" min="0" step="0.5" value="${o.mb}"><span>MB</span>`)}
+        ${field("Longest side", "", `${presets("px", [850, 640, 480, 0], o.px, v => v || "same")}<input class="input num" id="px" aria-label="Longest GIF side in pixels" type="number" min="0" step="10" value="${o.px}"><span>px</span>`)}
+        ${field("Stretch", "in seconds; empty keeps all of it", `<input class="input num" id="start" placeholder="from" value="${esc(o.start)}"><input class="input num" id="end" placeholder="to" value="${esc(o.end)}">`)}` : ""}
+        ${!src.length || imgs ? `<h2>Pictures</h2>
+        ${field("Largest file", "none only recompresses, losing nothing", `${presets("imb", [0.5, 1, 2, 0], o.imb, v => v || "none")}<input class="input num" id="imb" aria-label="Largest picture in MB" type="number" min="0" step="0.1" value="${o.imb}"><span>MB</span>`)}
+        ${field("Longest side", "", `${presets("ipx", [1920, 1280, 800, 0], o.ipx, v => v || "same")}<input class="input num" id="ipx" aria-label="Longest picture side in pixels" type="number" min="0" step="10" value="${o.ipx}"><span>px</span>`)}
+        ${field("Format", "JPEG for photos, PNG for screens and transparency", seg("ifmt", [["", "Same"], ["png", "PNG"], ["jpeg", "JPEG"]], o.fmt))}` : ""}
+        <h2>Both</h2>
+        ${field("Colors", "sharp for interfaces, gradients for photos and video", seg("odither", DITHER, o.dither))}
+        <button class="btn primary" id="run" ${src.length ? "" : "disabled"}>${src.length > 1 ? `Optimize ${src.length} files` : "Optimize"}</button>
       </div>
-    </div>
-    ${jobs.length ? `<div class="head2" style="margin-top:22px"><h3>Fila</h3><div class="row"><button class="btn sm ghost" id="open-folder">${svg("folder")}Abrir pasta</button>${jobs.some(j => j.done) ? `<button class="btn sm ghost" id="clear-jobs">Limpar concluídos</button>` : ""}</div></div><div class="jobs">${jobs.map(jobRow).join("")}</div>` : ""}`;
+    </div>`;
   },
   bind() {
     dropZone($("#drop"), ACCEPT.optimize, true, fs => Opt.upload(fs));
-    $$("[data-pick]").forEach(b => b.onclick = () => Opt.add([b.dataset.pick]));
-    const all = $("#pick-all");
-    if (all) all.onclick = () => Opt.add($$("[data-pick]").map(b => b.dataset.pick));
     $$("[data-rm]").forEach(b => b.onclick = () => { Opt.sources.splice(+b.dataset.rm, 1); render(true); });
     const clr = $("#clear-src");
     if (clr) clr.onclick = () => { Opt.sources = []; render(true); };

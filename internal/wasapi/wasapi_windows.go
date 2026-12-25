@@ -96,9 +96,9 @@ func openClient(loopback bool) (uintptr, error) {
 	var dev uintptr
 	if err := com.Check("GetDefaultAudioEndpoint", com.Call(en, 4, flow, roleConsole, uintptr(unsafe.Pointer(&dev)))); err != nil {
 		if loopback {
-			return 0, errors.New("nenhuma saída de som ativa para capturar")
+			return 0, errors.New("no active sound output to capture")
 		}
-		return 0, errors.New("nenhum microfone encontrado")
+		return 0, errors.New("no microphone found")
 	}
 	defer com.Release(dev)
 	var client uintptr
@@ -139,7 +139,7 @@ func mixFormat(client uintptr) (format, uintptr, error) {
 	f.float = tag == 3
 	if f.channels < 1 || f.rate < 8000 || (f.bits != 16 && f.bits != 24 && f.bits != 32) {
 		com.Free(p)
-		return format{}, 0, errors.New("formato de áudio do dispositivo não suportado")
+		return format{}, 0, errors.New("the sound format of the device is not supported")
 	}
 	return f, p, nil
 }

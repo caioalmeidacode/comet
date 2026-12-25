@@ -35,7 +35,7 @@ var uploads = struct {
 	m map[string]File
 }{m: map[string]File{}}
 
-var errUnknownFile = errors.New("esse tipo de arquivo não é suportado")
+var errUnknownFile = errors.New("this type of file is not supported")
 
 func isGIF(path string) bool {
 	f, err := os.Open(path)
@@ -55,7 +55,7 @@ func inspect(path string) (File, error) {
 	if isGIF(path) {
 		src, err := gifs.Open(path)
 		if err != nil {
-			return File{}, errors.New("GIF ilegível: " + err.Error())
+			return File{}, errors.New("Unreadable GIF: " + err.Error())
 		}
 		u.Frames = src.Count()
 		u.Width, u.Height = src.Size()

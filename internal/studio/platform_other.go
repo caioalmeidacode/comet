@@ -13,7 +13,7 @@ import (
 
 const HotkeyLabel = "Ctrl+Shift+G"
 
-var errNoCapture = errors.New("a captura de tela só existe no Windows")
+var errNoCapture = errors.New("screen capture only exists on Windows")
 
 func defaultOutputDir() string {
 	home, _ := os.UserHomeDir()
@@ -55,6 +55,6 @@ func Fatal(msg string) {
 }
 
 func RunPlatform(open, quit func()) {
-	fmt.Println("Comet rodando; a gravação de tela só existe no Windows.")
+	fmt.Println("Comet is running; screen recording only exists on Windows.")
 	select {}
 }

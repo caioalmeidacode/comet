@@ -34,7 +34,7 @@ var components = []component{
 	{"Deno", "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip", []string{"deno"}},
 }
 
-var ErrUnsupported = errors.New("o download de vídeos só funciona no Windows")
+var ErrUnsupported = errors.New("downloads only work on Windows")
 
 const updateEvery = 72 * time.Hour
 
@@ -68,7 +68,7 @@ func (t *Tools) Ensure(ctx context.Context, setup Setup) error {
 	}
 	for _, c := range t.missing() {
 		if err := t.install(ctx, c, setup); err != nil {
-			return fmt.Errorf("não foi possível baixar o %s: %w", c.stage, err)
+			return fmt.Errorf("could not download %s: %w", c.stage, err)
 		}
 	}
 	t.refresh(ctx)
@@ -127,7 +127,7 @@ func (t *Tools) unzip(archive string, names []string) error {
 		}
 	}
 	if found < len(names) {
-		return errors.New("arquivo baixado incompleto")
+		return errors.New("the downloaded file is incomplete")
 	}
 	return nil
 }
@@ -165,7 +165,7 @@ func get(ctx context.Context, url, dst string, progress func(float64)) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("resposta %d do servidor", resp.StatusCode)
+		return fmt.Errorf("the server answered %d", resp.StatusCode)
 	}
 	f, err := os.Create(dst)
 	if err != nil {

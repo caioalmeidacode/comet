@@ -122,7 +122,7 @@ func editedName(name, ext string) string {
 	if base == "" {
 		base = "Comet"
 	}
-	return base + " editado." + ext
+	return base + " edited." + ext
 }
 
 func fileSize(path string) int64 {
@@ -235,7 +235,7 @@ func (j *Job) canceled() bool { return j.stop.Load() }
 func (a *App) work(q chan *Job) {
 	for j := range q {
 		if j.canceled() {
-			a.finishJob(j, Item{}, fmt.Errorf("cancelado"))
+			a.finishJob(j, Item{}, fmt.Errorf("canceled"))
 			continue
 		}
 		j.report(a, "start", 0)
@@ -243,7 +243,7 @@ func (a *App) work(q chan *Job) {
 		err := func() (err error) {
 			defer func() {
 				if p := recover(); p != nil {
-					err = fmt.Errorf("falha inesperada: %v", p)
+					err = fmt.Errorf("unexpected failure: %v", p)
 				}
 			}()
 			it, err = j.run(j)

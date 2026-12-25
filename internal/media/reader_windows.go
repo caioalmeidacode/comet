@@ -26,7 +26,7 @@ type Reader struct {
 	cropH    int
 }
 
-var errNoMedia = errors.New("nenhuma faixa de áudio ou vídeo legível nesse arquivo")
+var errNoMedia = errors.New("no readable sound or video track in this file")
 
 func Probe(path string) (Info, error) {
 	var info Info
@@ -53,7 +53,7 @@ func Open(path string, video, audio bool) (*Reader, error) {
 	}
 	var sr uintptr
 	if err := com.Check("MFCreateSourceReaderFromURL", com.Proc(procMFCreateSourceReaderFromURL, uintptr(unsafe.Pointer(wide(path))), uintptr(a), uintptr(unsafe.Pointer(&sr)))); err != nil {
-		return nil, errors.New("o Windows não reconhece esse arquivo de mídia")
+		return nil, errors.New("Windows does not recognize this media file")
 	}
 	r := &Reader{sr: sr, kinds: map[uint32]bool{}, ended: map[uint32]bool{}}
 	com.Call(sr, 4, streamAll, 0)
@@ -194,7 +194,7 @@ func (r *Reader) Read() (Packet, error) {
 		}
 		if flags&flagError != 0 {
 			com.Release(s)
-			return Packet{}, errors.New("erro ao decodificar a mídia")
+			return Packet{}, errors.New("could not decode the media")
 		}
 		video := r.isVideo(idx)
 		if flags&flagTypeChanged != 0 && video {

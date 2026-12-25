@@ -106,7 +106,7 @@ func (a *App) Download(r fetch.Request, title string) *Job {
 
 func cancelErr(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
-		return errors.New("cancelado")
+		return errors.New("canceled")
 	}
 	return err
 }

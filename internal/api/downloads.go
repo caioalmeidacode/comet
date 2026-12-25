@@ -39,7 +39,7 @@ func registerDownloads(handle func(string, handler)) {
 			return
 		}
 		if len(req.Items) == 0 {
-			server.WriteError(w, 400, "Escolha pelo menos um item.")
+			server.WriteError(w, 400, "Choose at least one item.")
 			return
 		}
 		jobs := make([]*studio.Job, 0, len(req.Items))

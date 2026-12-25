@@ -47,7 +47,7 @@ func readWAV(path string) (*Reader, error) {
 		switch id {
 		case "fmt ":
 			if len(body) < 16 || binary.LittleEndian.Uint16(body[0:]) != 1 || binary.LittleEndian.Uint16(body[14:]) != 16 {
-				return nil, errors.New("só WAV PCM de 16 bits")
+				return nil, errors.New("only 16-bit PCM WAV")
 			}
 			r.info.Channels, r.info.Rate = int(binary.LittleEndian.Uint16(body[2:])), int(binary.LittleEndian.Uint32(body[4:]))
 		case "data":

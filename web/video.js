@@ -29,9 +29,9 @@ const VideoEd = {
   async open(id) {
     const r = await act(() => api("GET", `/api/files/${id}`));
     if (!r) return;
-    if (r.type !== "video") { toast("Escolha um arquivo de vídeo.", "error"); return; }
+    if (r.type !== "video") { toast("Choose a video file.", "error"); return; }
     this.reset(r);
-    go("video");
+    go("cut");
   },
 
   async upload(files) {
@@ -39,7 +39,7 @@ const VideoEd = {
     this.loading = true; render(true);
     const r = await act(() => upload(files[0]));
     this.loading = false;
-    if (r && r.type !== "video") toast(`${r.name} não tem vídeo.`, "error");
+    if (r && r.type !== "video") toast(`${r.name} has no video.`, "error");
     else if (r) this.reset(r);
     render(true);
   },
@@ -73,7 +73,7 @@ function videoTimeline() {
     <div class="vt-thumbs">${v.thumbs.map(t => `<img src="${t}" alt="">`).join("")}</div>
     <div class="vt-shade" style="left:0;width:${vtPct(v.trim.from)}"></div>
     <div class="vt-shade" style="left:${vtPct(v.trim.to)};right:0"></div>
-    ${v.cuts.map((c, i) => `<div class="vt-cut" style="left:${vtPct(c.from)};width:${vtPct(c.to - c.from)}"><button data-uncut="${i}" title="Desfazer corte">${svg("x")}</button></div>`).join("")}
+    ${v.cuts.map((c, i) => `<div class="vt-cut" style="left:${vtPct(c.from)};width:${vtPct(c.to - c.from)}"><button data-uncut="${i}" title="Put it back">${svg("x")}</button></div>`).join("")}
     ${v.sel ? `<div class="vt-sel" style="left:${vtPct(Math.min(v.sel.a, v.sel.b))};width:${vtPct(Math.abs(v.sel.b - v.sel.a))}"></div>` : ""}
     <div class="vt-handle" data-h="from" style="left:${vtPct(v.trim.from)}"></div>
     <div class="vt-handle" data-h="to" style="left:${vtPct(v.trim.to)}"></div>
@@ -81,61 +81,47 @@ function videoTimeline() {
   </div>`;
 }
 
-view("video", {
-  label: "Vídeo", icon: "video", wide: true,
+view("cut", {
+  takes: it => it.type === "video",
+  take: it => VideoEd.open(it.id),
   html() {
     const v = VideoEd, o = v.defaults();
-    if (!v.src) {
-      const picks = S.st.library.filter(i => i.type === "video").slice(0, 12);
-      return `
-      <div class="page-head"><div><h1>Vídeo</h1><div class="sub">Corte o começo e o fim, tire trechos do meio, recorte o quadro e exporte em MP4 ou GIF.</div></div></div>
-      <div class="panel">
-        <div class="drop" id="vdrop">${svg("upload")}<b>Solte um vídeo aqui</b>ou clique para procurar (MP4, MOV, MKV, AVI, WMV)${v.loading ? `<div class="phase"><span class="dot live"></span>Carregando…</div>` : ""}</div>
-        ${picks.length ? `<div class="head2" style="margin:18px 0 0"><span class="muted">Ou da biblioteca</span></div><div class="gifs small">${picks.map(card).join("")}</div>` : ""}
-      </div>`;
-    }
+    if (!v.src) return `<div class="solo">${dropHTML("vdrop", "Drop a video", "MP4 MOV MKV AVI WMV", v.loading && "Loading…")}</div>`;
     const len = v.length();
     const job = v.job && S.jobs[v.job];
     const running = job && !job.done;
-    return `
-    <div class="page-head"><div><h1>Vídeo</h1><div class="sub mono">${esc(v.src.name)} · ${v.src.width}×${v.src.height} · ${secs(v.src.duration)}${v.src.audio ? " · com som" : " · sem som"}</div></div>
-      <button class="btn" id="vchange">${svg("refresh")}Trocar</button></div>
-    <div class="ved">
-      <div class="panel">
+    return `<div class="bench cutting">
+      <div class="table">
         <div class="stage ${v.cropMode ? "cropping" : ""}" id="stage">
           <video id="vid" src="${media(v.src.token)}" preload="auto" playsinline></video>
           <div class="crop-layer" id="crop-layer">${v.crop ? `<div class="crop-box" id="crop-box"></div>` : ""}</div>
-          <div class="no-preview" id="nopv" hidden>${svg("alert")}O navegador não consegue mostrar esse vídeo, mas dá para exportar mesmo assim.</div>
+          <div class="no-preview" id="nopv" hidden>This video cannot be shown here, but it still exports.</div>
         </div>
-        <div class="transport">
-          <button class="btn icon" id="vplay" title="Tocar (espaço)">${svg("play")}</button>
-          <span class="mono tc" id="vtime">0:00.00</span><span class="muted mono">/ ${stamp(v.src.duration)}</span>
+        <div class="bar">
+          <button class="btn icon" id="vplay" title="Play (Space)">${svg("play")}</button>
+          <span class="mono tc" id="vtime">0:00.00</span><span class="mono of">/ ${stamp(v.src.duration)}</span>
           <span class="grow"></span>
-          <button class="btn sm" id="mark-in" title="Começa aqui">${svg("chevronLeft")}Início aqui</button>
-          <button class="btn sm" id="mark-out" title="Termina aqui">Fim aqui</button>
-          <button class="btn sm" id="vcut" ${v.sel ? "" : "disabled"}>${svg("scissors")}Tirar seleção</button>
-          <button class="btn sm ${v.cropMode ? "primary" : ""}" id="vcrop">${svg("crop")}${v.cropMode ? "Pronto" : "Recortar quadro"}</button>
-          ${v.crop ? `<button class="btn sm ghost" id="vuncrop">Sem recorte</button>` : ""}
+          <button class="btn sm" id="mark-in" title="Key [">Start here</button>
+          <button class="btn sm" id="mark-out" title="Key ]">End here</button>
+          <button class="btn sm" id="vcut" ${v.sel ? "" : "disabled"} title="Delete">Remove selection</button>
+          <button class="btn sm ${v.cropMode ? "primary" : ""}" id="vcrop">${v.cropMode ? "Done" : "Crop"}</button>
+          ${v.crop ? `<button class="btn sm" id="vuncrop">No crop</button>` : ""}
         </div>
         ${videoTimeline()}
-        <div class="hint" style="margin-top:8px">Arraste as alças brancas para cortar o começo e o fim. Arraste sobre a faixa para selecionar um trecho do meio e clique em <b>Tirar seleção</b>. ${v.cropMode ? "Arraste sobre o vídeo para escolher a área." : ""}</div>
+        <p class="hint">${v.cropMode ? "Drag over the picture to choose the area." : "Drag the white handles to trim. Drag over the strip to select a stretch in the middle."}</p>
       </div>
-      <div class="panel">
-        <h3>Exportar</h3>
-        <div class="facts two">
-          <div class="fact"><span>Duração final</span><b>${secs(len)}</b></div>
-          <div class="fact"><span>Quadro</span><b>${v.crop ? `${v.crop.w}×${v.crop.h}` : `${v.src.width}×${v.src.height}`}</b></div>
-        </div>
-        <div class="field-row"><div class="fl">Formato</div>${seg("vfmt", [["mp4", "MP4"], ["gif", "GIF"]], o.format)}</div>
-        <div class="field-row"><div><div class="fl">Lado máximo</div><div class="fd">largura ou altura, em pixels</div></div>${presets("vpx", [0, 1920, 1280, 854], o.maxPx, x => x || "orig.")}</div>
-        ${o.format === "mp4" ? `
-        <div class="field-row"><div class="fl">Qualidade</div>${seg("vq2", [[0.06, "Leve"], [0.12, "Padrão"], [0.22, "Alta"]], o.quality)}</div>
-        ${v.src.audio ? `<div class="field-row"><div class="row" style="width:100%"><div class="fl">Som</div><span class="grow"></span>${sw("vmute", !o.mute)}</div>
-          ${o.mute ? "" : `<div class="row" style="width:100%"><span class="muted">Volume</span><input type="range" id="vvol" min="0" max="2" step="0.05" value="${o.volume}" class="range"><span class="mono" id="vvol-l">${Math.round(o.volume * 100)}%</span></div>`}</div>` : ""}` : `
-        <div class="field-row"><div class="fl">Quadros por segundo</div>${seg("vfps", [[10, "10"], [15, "15"], [20, "20"], [30, "30"]], o.fps)}</div>
-        <div class="field-row"><div><div class="fl">Tamanho máximo</div><div class="fd">0 deixa sem limite</div></div>${presets("vmb", [2, 5, 8, 0], o.mb, x => x ? x + " MB" : "∞")}</div>
-        <div class="field-row"><div class="fl">Cores</div>${seg("vdither", DITHER, o.dither)}</div>`}
-        <div class="go-row"><button class="btn primary" id="vexport" ${running || len < 100 ? "disabled" : ""}>${svg("arrow")}Exportar ${o.format.toUpperCase()}</button></div>
+      <div class="controls">
+        <div class="source"><b>${esc(v.src.name)}</b><span class="mono">${v.src.width}×${v.src.height}  ${secs(v.src.duration)}${v.src.audio ? "" : "  silent"}</span><button class="btn sm" id="vchange">Close</button></div>
+        <h2>Result</h2>
+        <div class="result mono">${secs(len)}<br>${v.crop ? `${v.crop.w}×${v.crop.h}` : `${v.src.width}×${v.src.height}`}</div>
+        ${field("Format", "", seg("vfmt", [["mp4", "MP4"], ["gif", "GIF"]], o.format))}
+        ${field("Longest side", "", presets("vpx", [0, 1920, 1280, 854], o.maxPx, x => x || "same"))}
+        ${o.format === "mp4" ? `${field("Quality", "", seg("vq2", QUALITY, o.quality))}
+        ${v.src.audio ? field("Sound", "", onOff("vmute", !o.mute) + (o.mute ? "" : `<input type="range" id="vvol" aria-label="Volume" min="0" max="2" step="0.05" value="${o.volume}"><span class="mono" id="vvol-l">${Math.round(o.volume * 100)}%</span>`)) : ""}` : `
+        ${field("Frames per second", "", seg("vfps", [[10, "10"], [15, "15"], [20, "20"], [30, "30"]], o.fps))}
+        ${field("Largest file", "MB", presets("vmb", [2, 5, 8, 0], o.mb, x => x || "none"))}
+        ${field("Colors", "", seg("vdither", DITHER, o.dither))}`}
+        <button class="btn primary" id="vexport" ${running || len < 100 ? "disabled" : ""}>Export ${o.format.toUpperCase()}</button>
         ${job ? `<div class="jobs">${jobRow(job)}</div>` : ""}
       </div>
     </div>`;
@@ -286,7 +272,7 @@ view("video", {
       if (p.dataset.preset === "vpx") o.maxPx = +b.dataset.v;
       if (p.dataset.preset === "vmb") o.mb = +b.dataset.v;
     });
-    bindSwitch("vmute", on => { o.mute = !on; render(true); });
+    bindOnOff("vmute", on => { o.mute = !on; render(true); });
     const vol = $("#vvol");
     if (vol) vol.oninput = () => { o.volume = +vol.value; $("#vvol-l").textContent = Math.round(o.volume * 100) + "%"; };
     $("#vexport").onclick = async () => {

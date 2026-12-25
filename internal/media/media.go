@@ -44,7 +44,7 @@ type Packet struct {
 	PCM    []int16
 }
 
-var ErrUnsupported = errors.New("áudio e vídeo só funcionam no Windows")
+var ErrUnsupported = errors.New("sound and video only work on Windows")
 
 func Bitrate(w, h, fps int, quality float64) int {
 	b := float64(w*h*max(fps, 1)) * quality

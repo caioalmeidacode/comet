@@ -83,7 +83,7 @@ func colorTags(t attrs) {
 
 func (w *Writer) addVideo(v VideoSpec) error {
 	if v.Width%2 != 0 || v.Height%2 != 0 || v.Width < 16 || v.Height < 16 {
-		return errors.New("dimensões de vídeo inválidas")
+		return errors.New("invalid video size")
 	}
 	out, err := newType(&typeVideo, &formatH264)
 	if err != nil {
@@ -98,7 +98,7 @@ func (w *Writer) addVideo(v VideoSpec) error {
 	out.u32(&mtProfile, 100)
 	colorTags(out)
 	var idx uint32
-	if err := com.Check("AddStream (vídeo)", com.Call(w.sw, 3, uintptr(out), uintptr(unsafe.Pointer(&idx)))); err != nil {
+	if err := com.Check("AddStream (video)", com.Call(w.sw, 3, uintptr(out), uintptr(unsafe.Pointer(&idx)))); err != nil {
 		return err
 	}
 	in, err := newType(&typeVideo, &formatNV12)
@@ -112,7 +112,7 @@ func (w *Writer) addVideo(v VideoSpec) error {
 	in.pair(&mtPixelAspect, 1, 1)
 	in.u32(&mtDefaultStride, uint32(v.Width))
 	colorTags(in)
-	if err := com.Check("SetInputMediaType (vídeo)", com.Call(w.sw, 4, uintptr(idx), uintptr(in), 0)); err != nil {
+	if err := com.Check("SetInputMediaType (video)", com.Call(w.sw, 4, uintptr(idx), uintptr(in), 0)); err != nil {
 		return err
 	}
 	w.video, w.frame = int(idx), v.Width*v.Height*3/2
@@ -138,7 +138,7 @@ func (w *Writer) addAudio(s AudioSpec, mp3 bool) error {
 		out.u32(&mtAACProfile, 0x29)
 	}
 	var idx uint32
-	if err := com.Check("AddStream (áudio)", com.Call(w.sw, 3, uintptr(out), uintptr(unsafe.Pointer(&idx)))); err != nil {
+	if err := com.Check("AddStream (audio)", com.Call(w.sw, 3, uintptr(out), uintptr(unsafe.Pointer(&idx)))); err != nil {
 		return err
 	}
 	in, err := newType(&typeAudio, &formatPCM)
@@ -152,7 +152,7 @@ func (w *Writer) addAudio(s AudioSpec, mp3 bool) error {
 	in.u32(&mtBlockAlign, uint32(s.Channels*2))
 	in.u32(&mtAvgBytes, uint32(s.Rate*s.Channels*2))
 	in.u32(&mtAllIndependent, 1)
-	if err := com.Check("SetInputMediaType (áudio)", com.Call(w.sw, 4, uintptr(idx), uintptr(in), 0)); err != nil {
+	if err := com.Check("SetInputMediaType (audio)", com.Call(w.sw, 4, uintptr(idx), uintptr(in), 0)); err != nil {
 		return err
 	}
 	w.audio, w.block, w.rate = int(idx), s.Channels, s.Rate
@@ -185,7 +185,7 @@ func (w *Writer) write(stream int, data unsafe.Pointer, n int, at, dur time.Dura
 
 func (w *Writer) Video(nv12 []byte, at, dur time.Duration) error {
 	if w.video < 0 || len(nv12) < w.frame {
-		return errors.New("quadro de vídeo inválido")
+		return errors.New("invalid video frame")
 	}
 	return w.write(w.video, unsafe.Pointer(&nv12[0]), w.frame, at, dur)
 }

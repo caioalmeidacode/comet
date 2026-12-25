@@ -45,7 +45,7 @@ type Error struct {
 	HR uint32
 }
 
-func (e *Error) Error() string { return fmt.Sprintf("%s falhou (0x%08X)", e.Op, e.HR) }
+func (e *Error) Error() string { return fmt.Sprintf("%s failed (0x%08X)", e.Op, e.HR) }
 
 func Failed(hr uint32) bool { return int32(hr) < 0 }
 

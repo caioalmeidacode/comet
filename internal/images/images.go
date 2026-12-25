@@ -44,8 +44,8 @@ type Result struct {
 }
 
 var (
-	errFormat   = errors.New("formato de imagem não suportado (use PNG, JPEG ou GIF)")
-	errCanceled = errors.New("cancelado")
+	errFormat   = errors.New("unsupported picture format (use PNG, JPEG or GIF)")
+	errCanceled = errors.New("canceled")
 )
 
 func Inspect(path string) (Info, error) {

@@ -77,7 +77,7 @@ func ChooseFolder(initial string) (string, bool) {
 			owner = ws[0]
 		}
 		name := make([]uint16, 260)
-		bi := browseInfoW{owner: owner, displayName: &name[0], title: utf16Ptr("Pasta onde os GIFs serão salvos"), flags: 0x1 | 0x40}
+		bi := browseInfoW{owner: owner, displayName: &name[0], title: utf16Ptr("Folder for the files"), flags: 0x1 | 0x40}
 		pidl, _, _ := procSHBrowseForFolderW.Call(ptrOf(&bi))
 		if pidl == 0 {
 			result <- ""
@@ -187,7 +187,7 @@ func OpenWindow(root, url string) {
 	exec.Command(browser,
 		"--app="+url,
 		"--user-data-dir="+filepath.Join(root, "webview"),
-		"--window-size=1240,840",
+		"--window-size=1240,820",
 		"--no-first-run",
 		"--no-default-browser-check",
 		"--disable-features=Translate,msEdgeSidebarV2,msHubApps,msUndersideButton",

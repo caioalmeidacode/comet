@@ -48,9 +48,9 @@ type Project struct {
 const undoBudget = 160_000_000
 
 var (
-	ErrRange    = errors.New("selecione um trecho do áudio primeiro")
-	ErrNoFill   = errors.New("não achei um trecho parecido na música para preencher; tente Remover, Silenciar ou Bipe")
-	ErrNoOption = errors.New("faça um novo preenchimento primeiro")
+	ErrRange    = errors.New("select a stretch of the sound first")
+	ErrNoFill   = errors.New("no similar stretch was found in the music; try Remove, Mute or Bleep")
+	ErrNoOption = errors.New("fill a stretch first")
 )
 
 func NewProject(c Clip) *Project { return &Project{clip: c, version: 1} }
@@ -186,12 +186,12 @@ func (p *Project) Censor(a, b int, mode string) (Change, error) {
 	case "bleep":
 		return p.mute(a, b, true), nil
 	}
-	return Change{}, errors.New("modo de censura desconhecido")
+	return Change{}, errors.New("unknown censor mode")
 }
 
 func (p *Project) fill0(a, b int) (Change, error) {
 	if b-a > 30*p.clip.Rate {
-		return Change{}, errors.New("selecione no máximo 30 segundos para preencher")
+		return Change{}, errors.New("select at most 30 seconds to fill")
 	}
 	if p.feat == nil {
 		p.feat = analyze(&p.clip)
@@ -213,7 +213,7 @@ func (p *Project) applyFill(a, b int, opts []option, idx int) Change {
 	ch := p.apply(a-fade, b-a+2*fade, repl)
 	p.fill = &fillState{a: a, b: b, opts: opts, idx: idx, version: p.version}
 	ch.Option, ch.Options, ch.Donor = idx+1, len(opts), a+o.offset
-	ch.Note = fmt.Sprintf("Preenchido com a música de %s (opção %d de %d)", clock(a+o.offset, p.clip.Rate), idx+1, len(opts))
+	ch.Note = fmt.Sprintf("Filled with the music at %s (match %d of %d)", clock(a+o.offset, p.clip.Rate), idx+1, len(opts))
 	return ch
 }
 
@@ -257,7 +257,7 @@ func (p *Project) remove(a, b int) Change {
 		}
 	}
 	ch := p.apply(a-fade, best+fade-(a-fade), repl)
-	ch.Note = fmt.Sprintf("Trecho removido (%.2f s)", float64(best-a+fade)/float64(c.Rate))
+	ch.Note = fmt.Sprintf("Stretch removed (%.2f s)", float64(best-a+fade)/float64(c.Rate))
 	return ch
 }
 
@@ -284,9 +284,9 @@ func (p *Project) mute(a, b int, bleep bool) Change {
 		}
 	}
 	ch := p.apply(a-fade, b-a+2*fade, repl)
-	ch.Note = "Trecho silenciado"
+	ch.Note = "Stretch muted"
 	if bleep {
-		ch.Note = "Bipe aplicado"
+		ch.Note = "Bleep applied"
 	}
 	p.marks = append(p.marks, Span{a, b})
 	return ch
@@ -325,7 +325,7 @@ func (p *Project) Edit(op string, a, b int, value float64) (Change, error) {
 			}
 		}
 		ch := p.apply(0, p.clip.Frames(), repl)
-		ch.Note = "Ficou só o trecho selecionado"
+		ch.Note = "Only the selection was kept"
 		return ch, nil
 	case "fadein":
 		return p.region(a, b, func(t int, v float64) float64 { return v * math.Pow(float64(t-a)/n, 2) }), nil
@@ -340,12 +340,12 @@ func (p *Project) Edit(op string, a, b int, value float64) (Change, error) {
 			peak = math.Max(peak, math.Abs(float64(p.clip.Data[i])))
 		}
 		if peak < 1e-6 {
-			return Change{}, errors.New("o trecho está em silêncio")
+			return Change{}, errors.New("the stretch is silent")
 		}
 		g := math.Pow(10, -1.0/20) / peak
 		ch := p.region(a, b, func(_ int, v float64) float64 { return v * g })
-		ch.Note = fmt.Sprintf("Volume ajustado em %+.1f dB", 20*math.Log10(g))
+		ch.Note = fmt.Sprintf("Volume changed by %+.1f dB", 20*math.Log10(g))
 		return ch, nil
 	}
-	return Change{}, errors.New("operação desconhecida")
+	return Change{}, errors.New("unknown operation")
 }

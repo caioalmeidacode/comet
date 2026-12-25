@@ -33,10 +33,10 @@ func decodeClip(path string) (sound.Clip, error) {
 		defer r.Close()
 		info := r.Info()
 		if !info.Audio {
-			return errors.New("esse arquivo não tem uma faixa de áudio que o Windows consiga ler")
+			return errors.New("this file has no sound track Windows can read")
 		}
 		if info.Duration > maxTrackMinutes*time.Minute {
-			return errors.New("o editor aceita áudios de até 20 minutos")
+			return errors.New("the editor takes sounds of up to 20 minutes")
 		}
 		clip.Rate = info.Rate
 		limit := maxTrackMinutes * 60 * info.Rate * 2
@@ -58,11 +58,11 @@ func decodeClip(path string) (sound.Clip, error) {
 			}
 			clip.Data = append(clip.Data[:at], chunk...)
 			if len(clip.Data) > limit {
-				return errors.New("o editor aceita áudios de até 20 minutos")
+				return errors.New("the editor takes sounds of up to 20 minutes")
 			}
 		}
 		if clip.Frames() < info.Rate/10 {
-			return errors.New("o áudio é curto demais")
+			return errors.New("the sound is too short")
 		}
 		return nil
 	})
@@ -90,7 +90,7 @@ func encodeClip(clip sound.Clip, dst, format string, progress func(float64)) err
 		w, err := media.Create(dst, media.Options{Audio: &media.AudioSpec{Rate: rate, Channels: 2}})
 		if err != nil {
 			if format == "mp3" {
-				return errors.New("o codificador de MP3 do Windows não está disponível; exporte em M4A ou WAV")
+				return errors.New("the Windows MP3 encoder is not available; export as M4A or WAV")
 			}
 			return err
 		}

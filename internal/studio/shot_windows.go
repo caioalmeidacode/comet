@@ -61,12 +61,12 @@ func deliverShot(img *image.RGBA) {
 		var parts []string
 		if cfg.ShotClipboard {
 			if err := clipboardImage(img, ""); err == nil {
-				parts = append(parts, "copiado")
+				parts = append(parts, "copied")
 			}
 		}
 		if cfg.ShotSave || !cfg.ShotClipboard {
 			if it, err := Default.saveShot(img); err != nil {
-				notify("Falha ao salvar o print", err.Error())
+				notify("Could not save the print", err.Error())
 			} else {
 				parts = append(parts, it.Name)
 				events.Default.Emit("shot", it)
@@ -125,7 +125,7 @@ func shotScreens() {
 	vs := virtualScreen()
 	c := grabScreen(vs)
 	if c == nil {
-		notify("Comet", "Não foi possível capturar a tela.")
+		notify("Comet", "Could not capture the screen.")
 		return
 	}
 	img := canvasImage(c, rect{0, 0, vs.w(), vs.h()})
@@ -213,7 +213,7 @@ func setClipboard(entries map[uintptr][]byte) error {
 			}
 		}
 		if !opened {
-			done <- errors.New("a área de transferência está ocupada")
+			done <- errors.New("the clipboard is busy")
 			return
 		}
 		procEmptyClipboard.Call()
@@ -234,7 +234,7 @@ func setClipboard(entries map[uintptr][]byte) error {
 		}
 		procCloseClipboard.Call()
 		if !ok {
-			done <- errors.New("o Windows recusou a cópia")
+			done <- errors.New("Windows refused the copy")
 			return
 		}
 		done <- nil
@@ -243,7 +243,7 @@ func setClipboard(entries map[uintptr][]byte) error {
 	case err := <-done:
 		return err
 	case <-time.After(5 * time.Second):
-		return errors.New("tempo esgotado")
+		return errors.New("timed out")
 	}
 }
 
@@ -305,7 +305,7 @@ func setPrintHook(on bool) {
 	if on && hookHandle == 0 {
 		hookHandle, _, _ = procSetWindowsHookExW.Call(whKeyboardLL, keyboardCB, moduleHandle(), 0)
 		if hookHandle == 0 {
-			notify("Print Screen indisponível", "O Windows não deixou o Comet usar a tecla Print Screen.")
+			notify("Print Screen unavailable", "Windows did not let Comet use the Print Screen key.")
 		}
 	} else if !on && hookHandle != 0 {
 		procUnhookWindowsHookEx.Call(hookHandle)

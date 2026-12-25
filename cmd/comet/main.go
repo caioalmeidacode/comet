@@ -56,7 +56,7 @@ func main() {
 
 	ln, err := server.Listen()
 	if err != nil {
-		studio.Fatal("Não foi possível iniciar o servidor local:\n" + err.Error())
+		studio.Fatal("Could not start the local server:\n" + err.Error())
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	studio.WriteJSON(sessionPath, studio.Session{Port: port, Token: token})

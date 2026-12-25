@@ -44,9 +44,9 @@ type Result struct {
 }
 
 var (
-	ErrCanceled = errors.New("cancelado")
-	ErrEmpty    = errors.New("o corte não deixou nenhum trecho do vídeo")
-	ErrNoVideo  = errors.New("esse arquivo não tem uma faixa de vídeo que o Windows consiga ler")
+	ErrCanceled = errors.New("canceled")
+	ErrEmpty    = errors.New("the cut left nothing of the video")
+	ErrNoVideo  = errors.New("this file has no video track Windows can read")
 )
 
 type timeline struct {

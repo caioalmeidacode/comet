@@ -7,9 +7,9 @@ const Dl = {
   busy: false,
   setup: null,
   error: "",
-  prefs: (() => { try { return { audio: false, height: 1080, bitrate: 192, ...JSON.parse(localStorage.getItem("pe_dl") || "{}") }; } catch { return { audio: false, height: 1080, bitrate: 192 }; } })(),
+  prefs: (() => { try { return { audio: false, height: 1080, bitrate: 192, ...JSON.parse(localStorage.getItem("comet_dl") || "{}") }; } catch { return { audio: false, height: 1080, bitrate: 192 }; } })(),
 
-  save() { localStorage.setItem("pe_dl", JSON.stringify(this.prefs)); },
+  save() { localStorage.setItem("comet_dl", JSON.stringify(this.prefs)); },
 
   async probe(link) {
     link = (link || "").trim();
@@ -45,8 +45,8 @@ const Dl = {
   setupHTML() {
     const s = this.setup;
     if (!this.busy) return `<div id="dl-setup"></div>`;
-    const text = s ? `Preparando o downloader, só desta vez: ${esc(s.stage)}  ${Math.round(s.progress * 100)}%` : "Lendo o link…";
-    return `<div id="dl-setup"><div class="phase"><span class="dot live"></span>${text}</div><div class="progress ${s ? "" : "indet"}"><i style="--v:${s ? s.progress : 0}"></i></div></div>`;
+    const text = s ? `Preparing the downloader, only this once: ${esc(s.stage)}  ${Math.round(s.progress * 100)}%` : "Reading the link…";
+    return `<div id="dl-setup">${working(text)}${progress(s ? s.progress : 0, !s)}</div>`;
   },
 };
 
@@ -57,36 +57,29 @@ function dur(sec) {
 }
 
 view("download", {
-  label: "Baixar", icon: "download",
-  count: () => Object.values(S.jobs).filter(j => j.kind === "download" && !j.done).length,
   html() {
     const d = Dl, info = d.info, p = d.prefs;
     const jobs = Object.values(S.jobs).filter(j => j.kind === "download").sort((a, b) => b.created - a.created);
     const n = d.chosen().length;
-    const list = info && info.playlist ? `
-      <div class="head2" style="margin-top:18px"><span class="muted">${info.entries.length} itens · ${n} marcados</span>
-        <span class="row"><button class="btn sm ghost" id="dl-all">Todos</button><button class="btn sm ghost" id="dl-none">Nenhum</button></span></div>
-      <div class="dl-list">${info.entries.map(e => `<button class="dl-item ${d.picked.has(e.index) ? "on" : ""}" data-ix="${e.index}"><span class="box">${svg("check")}</span><span class="ix mono">${e.index}</span><span class="nm">${esc(e.title)}</span><span class="du mono">${dur(e.duration)}</span></button>`).join("")}</div>` : "";
-    return `
-    <div class="page-head"><div><h1>Baixar</h1><div class="sub">Cole o link de um vídeo, música ou playlist do YouTube ou de centenas de outros sites. Baixe o vídeo completo ou só o áudio, um item só ou a playlist inteira.</div></div></div>
-    <div class="opt">
-      <div class="panel">
-        <h3>Link</h3>
-        <div class="row dl-bar"><input class="input" id="dl-url" placeholder="https://www.youtube.com/watch?v=…" value="${esc(d.link)}" spellcheck="false"><button class="btn primary" id="dl-probe" ${d.busy ? "disabled" : ""}>${svg("arrow")}Buscar</button></div>
+    return `<div class="bench">
+      <div class="table">
+        <div class="linkbar"><input class="input" id="dl-url" aria-label="Link" placeholder="Paste a link to a video, song or playlist" value="${esc(d.link)}" spellcheck="false"><button class="btn primary" id="dl-probe" ${d.busy ? "disabled" : ""}>Look up</button></div>
         ${d.setupHTML()}
-        ${d.error ? `<div class="jerr">${svg("alert")}${esc(d.error)}</div>` : ""}
-        ${info ? `<div class="dl-head"><div class="nm">${esc(info.title || info.entries[0].title)}</div><div class="info">${esc(info.site || "")}${info.playlist ? ` · playlist` : info.entries[0].duration ? ` · ${dur(info.entries[0].duration)}` : ""}</div></div>${list}` : ""}
+        ${d.error ? `<div class="jerr">${esc(d.error)}</div>` : ""}
+        ${info ? `<div class="found"><b>${esc(info.title || info.entries[0].title)}</b><span class="mono">${esc(info.site || "")}  ${info.playlist ? `${n} of ${info.entries.length}` : dur(info.entries[0].duration)}</span></div>` : ""}
+        ${info && info.playlist ? `<div class="bar"><button class="btn sm" id="dl-all">All</button><button class="btn sm" id="dl-none">None</button></div>
+        <div class="dl-list">${info.entries.map(e => `<button class="${d.picked.has(e.index) ? "on" : ""}" data-ix="${e.index}"><i>${svg("check")}</i><span class="mono">${e.index}</span><b>${esc(e.title)}</b><span class="mono">${dur(e.duration)}</span></button>`).join("")}</div>` : ""}
+        ${jobs.length ? `<div class="bar"><b>Downloads</b><span class="grow"></span><button class="btn sm" id="clear-jobs">Clear finished</button></div><div class="jobs">${jobs.map(jobRow).join("")}</div>` : ""}
+        ${!info && !jobs.length && !d.busy ? `<p class="hint">YouTube and hundreds of other sites. The files land on the film below, ready to edit.</p>` : ""}
       </div>
-      <div class="panel">
-        <h3>Formato</h3>
-        <div class="field-row"><div><div class="fl">O que baixar</div><div class="fd">o vídeo com som, ou só a música</div></div>${seg("dl-kind", [["video", `${svg("video")}Vídeo`], ["audio", `${svg("music")}Só áudio`]], p.audio ? "audio" : "video")}</div>
-        ${p.audio ? `<div class="field-row"><div><div class="fl">Qualidade do MP3</div><div class="fd">192 kbps já soa como o original para quase tudo</div></div>${seg("dl-br", [[128, "128 kbps"], [192, "192 kbps"], [320, "320 kbps"]], p.bitrate)}</div>`
-        : `<div class="field-row"><div><div class="fl">Resolução máxima</div><div class="fd">MP4 em H.264 sempre que o site oferece; acima de 1080p costuma vir em VP9 ou AV1</div></div>${seg("dl-h", [[0, "Máxima"], [1080, "1080p"], [720, "720p"], [480, "480p"]], p.height)}</div>`}
-        <div class="go-row"><button class="btn primary" id="dl-go" ${n ? "" : "disabled"}>${svg("download")}${n > 1 ? `Baixar ${n} itens` : "Baixar"}</button></div>
-        <div class="note" style="margin-top:12px">Os arquivos vão para a pasta do Comet e aparecem na biblioteca, prontos para editar.</div>
+      <div class="controls">
+        <h2>Save as</h2>
+        ${field("What", "", seg("dl-kind", [["video", "Video"], ["audio", "Sound only"]], p.audio ? "audio" : "video"))}
+        ${p.audio ? field("MP3 quality", "192 already sounds like the original for almost everything", seg("dl-br", [[128, "128"], [192, "192"], [320, "320"]], p.bitrate) + "<span>kbps</span>")
+        : field("Up to", "H.264 when the site has it; above 1080p it is usually VP9 or AV1", seg("dl-h", [[0, "Best"], [1080, "1080p"], [720, "720p"], [480, "480p"]], p.height))}
+        <button class="btn primary" id="dl-go" ${n ? "" : "disabled"}>${n > 1 ? `Download ${n} items` : "Download"}</button>
       </div>
-    </div>
-    ${jobs.length ? `<div class="head2" style="margin-top:26px"><h3>Downloads</h3><button class="btn sm ghost" id="clear-jobs">Limpar concluídos</button></div><div class="jobs">${jobs.map(jobRow).join("")}</div>` : ""}`;
+    </div>`;
   },
   bind() {
     const d = Dl, input = $("#dl-url");

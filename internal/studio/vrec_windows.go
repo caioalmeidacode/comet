@@ -56,7 +56,7 @@ func newVideoSink(path string, w, h int32, fps int, quality float64, system, mic
 		on       bool
 		loopback bool
 		label    string
-	}{{system, true, "som do sistema"}, {mic, false, "microfone"}} {
+	}{{system, true, "the computer sound"}, {mic, false, "the microphone"}} {
 		if !src.on {
 			continue
 		}
@@ -68,7 +68,7 @@ func newVideoSink(path string, w, h int32, fps int, quality float64, system, mic
 		s.caps = append(s.caps, c)
 	}
 	if len(warns) > 0 {
-		s.warning = "Gravando sem " + warns[0]
+		s.warning = "Recording without " + warns[0]
 	}
 	s.audio = len(s.caps) > 0
 	ready := make(chan error, 1)
@@ -216,7 +216,7 @@ func (s *videoSink) Finish(end int) error {
 	case err := <-s.done:
 		return err
 	case <-time.After(45 * time.Second):
-		return errors.New("o vídeo não terminou de ser gravado")
+		return errors.New("the video was not fully written")
 	}
 }
 

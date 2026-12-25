@@ -83,7 +83,7 @@ const (
 func startup() error {
 	startOnce.Do(func() {
 		if err := mfplat.Load(); err != nil {
-			startErr = errors.New("o Media Foundation não está instalado neste Windows (edições N precisam do Media Feature Pack)")
+			startErr = errors.New("Media Foundation is not installed on this Windows (N editions need the Media Feature Pack)")
 			return
 		}
 		startErr = com.Check("MFStartup", com.Proc(procMFStartup, mfVersion, 0))
@@ -98,7 +98,7 @@ func Run(fn func() error) error {
 		defer runtime.UnlockOSThread()
 		defer func() {
 			if p := recover(); p != nil {
-				done <- fmt.Errorf("falha interna de mídia: %v", p)
+				done <- fmt.Errorf("internal media failure: %v", p)
 			}
 		}()
 		if com.Init() {

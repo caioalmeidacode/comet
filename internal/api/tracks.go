@@ -15,7 +15,7 @@ func registerTracks(handle func(string, handler)) {
 	track := func(w http.ResponseWriter, r *http.Request) (*studio.Track, bool) {
 		t, found := studio.Default.Track(r.PathValue("id"))
 		if !found {
-			server.WriteError(w, 404, "Esse áudio foi fechado. Abra de novo.")
+			server.WriteError(w, 404, "This sound was closed. Open it again.")
 		}
 		return t, found
 	}
@@ -37,7 +37,7 @@ func registerTracks(handle func(string, handler)) {
 		}
 		f, found := resolve(req.Source)
 		if !found {
-			server.WriteError(w, 404, "Escolha um áudio primeiro.")
+			server.WriteError(w, 404, "Choose a sound first.")
 			return
 		}
 		t, err := studio.Default.OpenTrack(f.Path, f.Name, req.Source)

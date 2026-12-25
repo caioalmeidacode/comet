@@ -42,19 +42,19 @@ func (a *App) Optimize(path, source, name, kind string, r OptimizeRequest) *Job 
 			j.Fits = res.Fits
 			switch {
 			case res.Kept:
-				j.Note = "já estava otimizada; mantida igual"
+				j.Note = "already optimized, kept as it was"
 			case res.Format == "jpeg":
-				j.Note = fmt.Sprintf("JPEG qualidade %d", res.Quality)
+				j.Note = fmt.Sprintf("JPEG quality %d", res.Quality)
 			case res.Colors > 0:
-				j.Note = fmt.Sprintf("PNG com %d cores", res.Colors)
+				j.Note = fmt.Sprintf("PNG with %d colors", res.Colors)
 			default:
-				j.Note = "PNG sem perdas"
+				j.Note = "Lossless PNG"
 			}
 			return a.addItem(Item{Kind: "optimized", Path: dst, Width: res.Width, Height: res.Height, Frames: 1, Source: source}), nil
 		}
 		src, err := gifs.Open(path)
 		if err != nil {
-			return Item{}, fmt.Errorf("não foi possível ler o GIF: %w", err)
+			return Item{}, fmt.Errorf("could not read the GIF: %w", err)
 		}
 		o := r.GIF
 		o.Progress = func(stage string, v float64) { j.report(a, stage, v) }
@@ -65,9 +65,9 @@ func (a *App) Optimize(path, source, name, kind string, r OptimizeRequest) *Job 
 			return Item{}, err
 		}
 		j.Fits = res.Fits
-		j.Note = fmt.Sprintf("%d quadros · %d cores", res.Frames, res.Colors)
+		j.Note = fmt.Sprintf("%d frames, %d colors", res.Frames, res.Colors)
 		if res.Step > 1 {
-			j.Note += fmt.Sprintf(" · 1 a cada %d quadros", res.Step)
+			j.Note += fmt.Sprintf(", 1 in every %d frames", res.Step)
 		}
 		return a.addItem(Item{Kind: "optimized", Path: dst, Width: res.Width, Height: res.Height, Frames: res.Frames, Duration: res.Duration, Colors: res.Colors, Source: source}), nil
 	}
@@ -138,14 +138,14 @@ func (a *App) videoToGIF(j *Job, path, dir, name, source string, r VideoRequest)
 		return Item{}, err
 	}
 	j.Fits = res.Fits
-	j.Note = fmt.Sprintf("%d quadros · %d cores", res.Frames, res.Colors)
+	j.Note = fmt.Sprintf("%d frames, %d colors", res.Frames, res.Colors)
 	return a.addItem(Item{Kind: "edited", Path: dst, Width: res.Width, Height: res.Height, Frames: res.Frames, Duration: res.Duration, Colors: res.Colors, Source: source}), nil
 }
 
 func (a *App) ExportTrack(id, format string) (*Job, error) {
 	t, ok := a.Track(id)
 	if !ok {
-		return nil, errors.New("o áudio foi fechado")
+		return nil, errors.New("the sound was closed")
 	}
 	format = strings.ToLower(format)
 	if format != "wav" && format != "m4a" {

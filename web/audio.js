@@ -38,13 +38,13 @@ const AudioEd = {
     this.loading = true; render(true);
     const r = await act(() => upload(files[0]));
     if (!r) { this.loading = false; render(true); return; }
-    if (r.type !== "audio" && !(r.type === "video" && r.audio)) { toast(`${r.name} não tem áudio.`, "error"); this.loading = false; render(true); return; }
+    if (r.type !== "audio" && !(r.type === "video" && r.audio)) { toast(`${r.name} has no sound.`, "error"); this.loading = false; render(true); return; }
     await this.open(r.token);
   },
 
   async pcm(from, to) {
     const r = await fetch(`/api/audio/${this.t.id}/pcm?from=${from}&to=${to}`, { headers: { "X-Comet": TOKEN } });
-    if (!r.ok) throw new Error("Não foi possível ler o áudio.");
+    if (!r.ok) throw new Error("Could not read the sound.");
     const n = +r.headers.get("X-Frames"), v = +r.headers.get("X-Version");
     const all = new Float32Array(await r.arrayBuffer());
     return { L: all.subarray(0, n), R: all.subarray(n, 2 * n), version: v };
@@ -196,16 +196,17 @@ const AudioEd = {
     set("a-next", this.last && this.last.options > 1);
     const pl = $("#a-play"); if (pl) pl.innerHTML = svg(this.playing ? "pause" : "play");
     const info = $("#a-sel");
-    if (info) info.innerHTML = r ? `<b>${stamp(this.ms(r.a))}</b> → <b>${stamp(this.ms(r.b))}</b> <span class="muted">· ${nf(this.ms(r.b - r.a) / 1000, 2)} s</span>` : `<span class="muted">Arraste sobre a onda para selecionar o trecho</span>`;
+    if (info) info.innerHTML = r ? `<b>${stamp(this.ms(r.a))}</b> → <b>${stamp(this.ms(r.b))}</b> <span class="of"> ${nf(this.ms(r.b - r.a) / 1000, 2)} s</span>` : `<span class="of">Drag over the wave to select a stretch</span>`;
     const res = $("#a-result");
     if (res) {
       const l = this.last;
-      res.innerHTML = l && l.options ? `${svg("shine")}<span>${esc(l.note)}</span><span class="grow"></span><button class="btn sm" id="a-hear2">${svg("play")}Ouvir</button><button class="btn sm" id="a-next2" ${l.options > 1 ? "" : "disabled"}>${svg("refresh")}Outra opção</button>` : "";
+      res.innerHTML = l && l.options ? `<span>${esc(l.note)}</span><span class="grow"></span><button class="btn sm" id="a-hear2">Listen</button><button class="btn sm" id="a-next2" ${l.options > 1 ? "" : "disabled"}>Another match</button>` : "";
       res.hidden = !(l && l.options);
       const h2 = $("#a-hear2"); if (h2) h2.onclick = () => this.around(this.selRange());
       const n2 = $("#a-next2"); if (n2) n2.onclick = () => this.run("next");
     }
-    const st = $("#a-status"); if (st) st.innerHTML = this.busy ? `<span class="dot live"></span>Processando…` : "";
+    const len = $("#a-length"); if (len && this.t) len.textContent = `${secs(this.ms(this.frames()))}  ${nf(this.rate() / 1000, 1)} kHz`;
+    const st = $("#a-status"); if (st) st.innerHTML = this.busy ? `<span class="dot live"></span>Working…` : "";
   },
 
   x2f(x, w) { return this.view.s + x / w * (this.view.e - this.view.s); },
@@ -309,65 +310,56 @@ const AudioEd = {
   },
 };
 
+const CENSOR = {
+  fill: "Swaps the stretch for the music that would play there, found elsewhere in the track, and keeps the length. Best for songs.",
+  remove: "Takes the stretch out and joins both sides where the waves match. Good for speech.",
+  mute: "Brings the stretch down to silence, with a soft way in and out.",
+  bleep: "Swaps the stretch for the classic TV bleep.",
+};
+
 view("audio", {
-  label: "Áudio", icon: "wave", wide: true,
+  takes: it => it.type === "audio" || it.type === "video",
+  take: it => AudioEd.open(it.id),
   html() {
     const a = AudioEd;
-    if (!a.t) {
-      const picks = S.st.library.filter(i => i.type === "audio" || i.type === "video").slice(0, 12);
-      return `
-      <div class="page-head"><div><h1>Áudio</h1><div class="sub">Abra uma música, um podcast ou o som de um vídeo. Selecione um palavrão e censure: o <b>Preencher</b> procura na própria música um trecho que encaixa e costura os dois lados sem emenda.</div></div></div>
-      <div class="panel">
-        <div class="drop" id="adrop">${svg("upload")}<b>Solte um áudio aqui</b>ou clique para procurar (MP3, WAV, M4A, FLAC, WMA, ou o som de um vídeo)${a.loading ? `<div class="phase"><span class="dot live"></span>Abrindo e decodificando…</div>` : ""}</div>
-        ${picks.length ? `<div class="head2" style="margin:18px 0 0"><span class="muted">Ou da biblioteca</span></div><div class="gifs small">${picks.map(card).join("")}</div>` : ""}
-      </div>`;
-    }
+    if (!a.t) return `<div class="solo">${dropHTML("adrop", "Drop a song, a podcast or a video", "MP3 WAV M4A FLAC WMA", a.loading && "Opening and decoding…")}</div>`;
     const fmt = S.st.settings.audioFormat;
     const job = a.job && S.jobs[a.job];
-    return `
-    <div class="page-head"><div><h1>Áudio</h1><div class="sub mono">${esc(a.t.name)} · ${secs(a.ms(a.frames()))} · ${nf(a.rate() / 1000, 1)} kHz</div></div>
-      <button class="btn" id="achange">${svg("refresh")}Trocar</button></div>
-    <div class="panel aed">
-      <div class="transport">
-        <button class="btn icon" id="a-play" title="Tocar (espaço)">${svg("play")}</button>
+    return `<div class="recorder">
+      <div class="bar">
+        <button class="btn icon" id="a-play" title="Play (Space)">${svg("play")}</button>
         <span class="mono tc" id="a-time">0:00.00</span>
-        <div id="a-sel" class="asel"></div>
+        <div id="a-sel" class="mono"></div>
+        <span class="phase" id="a-status"></span>
         <span class="grow"></span>
-        <button class="btn sm icon ghost" id="a-zout" title="Afastar">−</button>
-        <button class="btn sm icon ghost" id="a-zin" title="Aproximar">+</button>
-        <button class="btn sm ghost" id="a-zsel" data-need-sel>Zoom na seleção</button>
-        <button class="btn sm ghost" id="a-fit">Ver tudo</button>
+        <button class="btn sm icon" id="a-zout" title="Zoom out">−</button><button class="btn sm icon" id="a-zin" title="Zoom in">+</button>
+        <button class="btn sm" id="a-zsel" data-need-sel>Zoom to selection</button><button class="btn sm" id="a-fit">Whole track</button>
+        <button class="btn sm" id="a-undo" title="Ctrl+Z">Undo</button><button class="btn sm" id="a-redo" title="Ctrl+Y">Redo</button>
       </div>
-      <canvas id="wave" class="wave"></canvas>
-      <canvas id="mini" class="mini"></canvas>
-      <div class="censor">
-        <div class="cz">
-          <div class="cl">${svg("shine")}Censurar</div>
-          ${seg("cmode", [["fill", "Preencher"], ["remove", "Remover"], ["mute", "Silenciar"], ["bleep", "Bipe"]], a.mode)}
-          <button class="btn primary" id="a-censor" data-need-sel>Censurar seleção</button>
-          <button class="btn" id="a-hear" data-need-sel title="Toca 2,5 s antes e depois">${svg("play")}Ouvir em volta</button>
-          <span class="phase" id="a-status"></span>
-        </div>
-        <div class="hint">${{ fill: "Preencher troca o trecho pela música que tocaria ali, achada em outra parte da faixa, e mantém a duração. Ideal para músicas.", remove: "Remover tira o trecho e emenda os dois lados no ponto em que as ondas combinam. Bom para fala.", mute: "Silenciar abaixa o som do trecho até zero, com entrada e saída suaves.", bleep: "Bipe troca o trecho pelo bipe clássico de TV." }[a.mode]}</div>
-        <div class="fillres" id="a-result" hidden></div>
+      <canvas id="wave"></canvas>
+      <canvas id="mini"></canvas>
+      <div class="fillres" id="a-result" hidden></div>
+      <div class="desk">
+        <section><h2>Censor</h2>
+          ${seg("cmode", [["fill", "Fill"], ["remove", "Remove"], ["mute", "Mute"], ["bleep", "Bleep"]], a.mode)}
+          <p class="hint">${CENSOR[a.mode]}</p>
+          <div class="row"><button class="btn primary" id="a-censor" data-need-sel>Censor selection</button><button class="btn" id="a-hear" data-need-sel title="Plays 2.5 s before and after">Listen around it</button></div>
+        </section>
+        <section><h2>Edit</h2>
+          <div class="keysgrid">
+            <button class="btn" data-op="delete" data-need-sel>Cut out</button><button class="btn" data-op="keep" data-need-sel>Keep only this</button>
+            <button class="btn" data-op="fadein" data-need-sel>Fade in</button><button class="btn" data-op="fadeout" data-need-sel>Fade out</button>
+            <button class="btn" data-op="gain" data-v="-3" data-need-sel>−3 dB</button><button class="btn" data-op="gain" data-v="3" data-need-sel>+3 dB</button>
+            <button class="btn" data-op="normalize" data-need-sel>Normalize</button>
+          </div>
+        </section>
+        <section><h2>${esc(a.t.name)}</h2>
+          <p class="mono of" id="a-length"></p>
+          ${seg("afmt", [["mp3", "MP3"], ["m4a", "M4A"], ["wav", "WAV"]], fmt)}
+          <div class="row"><button class="btn primary" id="a-export" ${job && !job.done ? "disabled" : ""}>Export ${fmt.toUpperCase()}</button><button class="btn" id="achange">Close</button></div>
+          ${job ? `<div class="jobs">${jobRow(job)}</div>` : ""}
+        </section>
       </div>
-      <div class="tools">
-        <button class="btn sm" data-op="delete" data-need-sel>${svg("scissors")}Excluir trecho</button>
-        <button class="btn sm" data-op="keep" data-need-sel>Manter só a seleção</button>
-        <button class="btn sm" data-op="fadein" data-need-sel>${svg("fade")}Entrada suave</button>
-        <button class="btn sm" data-op="fadeout" data-need-sel>Saída suave</button>
-        <button class="btn sm" data-op="gain" data-v="-3" data-need-sel>${svg("volume")}−3 dB</button>
-        <button class="btn sm" data-op="gain" data-v="3" data-need-sel>+3 dB</button>
-        <button class="btn sm" data-op="normalize" data-need-sel>Normalizar</button>
-        <span class="grow"></span>
-        <button class="btn sm icon" id="a-undo" title="Desfazer (Ctrl+Z)">${svg("undo")}</button>
-        <button class="btn sm icon" id="a-redo" title="Refazer (Ctrl+Y)">${svg("redo")}</button>
-      </div>
-    </div>
-    <div class="panel aexp">
-      <h3>Exportar</h3>
-      <div class="row">${seg("afmt", [["mp3", "MP3"], ["m4a", "M4A"], ["wav", "WAV"]], fmt)}<span class="grow"></span><button class="btn primary" id="a-export" ${job && !job.done ? "disabled" : ""}>${svg("arrow")}Exportar ${fmt.toUpperCase()}</button></div>
-      ${job ? `<div class="jobs">${jobRow(job)}</div>` : ""}
     </div>`;
   },
   bind() {

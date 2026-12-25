@@ -36,7 +36,7 @@ func Register(mux *http.ServeMux, token string) {
 	auth := func(h handler) handler {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if r.Header.Get("X-Comet") != token && r.URL.Query().Get("t") != token {
-				server.WriteError(w, 403, "não autorizado")
+				server.WriteError(w, 403, "not authorized")
 				return
 			}
 			h(w, r)
@@ -46,7 +46,7 @@ func Register(mux *http.ServeMux, token string) {
 	item := func(w http.ResponseWriter, r *http.Request) (studio.Item, bool) {
 		it, ok := studio.Default.Lib.Get(r.PathValue("id"))
 		if !ok {
-			server.WriteError(w, 404, "Arquivo não encontrado.")
+			server.WriteError(w, 404, "File not found.")
 		}
 		return it, ok
 	}
@@ -130,7 +130,7 @@ func Register(mux *http.ServeMux, token string) {
 	handle("POST /api/items/{id}/copy", func(w http.ResponseWriter, r *http.Request) {
 		if it, found := item(w, r); found {
 			if err := studio.CopyFileToClipboard(it.Path); err != nil {
-				server.WriteError(w, 500, "Não foi possível copiar: "+err.Error())
+				server.WriteError(w, 500, "Could not copy: "+err.Error())
 				return
 			}
 			ok(w)
@@ -148,7 +148,7 @@ func Register(mux *http.ServeMux, token string) {
 	handle("GET /api/files/{id}", func(w http.ResponseWriter, r *http.Request) {
 		f, found := resolve(r.PathValue("id"))
 		if !found {
-			server.WriteError(w, 404, "Arquivo não encontrado.")
+			server.WriteError(w, 404, "File not found.")
 			return
 		}
 		u, err := inspect(f.Path)
@@ -177,7 +177,7 @@ func Register(mux *http.ServeMux, token string) {
 		f.Close()
 		if err != nil {
 			os.Remove(path)
-			server.WriteError(w, 400, "Falha ao receber o arquivo.")
+			server.WriteError(w, 400, "Could not receive the file.")
 			return
 		}
 		u, err := inspect(path)
@@ -215,7 +215,7 @@ func Register(mux *http.ServeMux, token string) {
 			jobs = append(jobs, studio.Default.Optimize(f.Path, id, f.Name, kind, req.OptimizeRequest))
 		}
 		if len(jobs) == 0 {
-			server.WriteError(w, 400, "Escolha GIFs ou imagens primeiro.")
+			server.WriteError(w, 400, "Choose GIFs or pictures first.")
 			return
 		}
 		server.WriteJSON(w, jobs)
@@ -231,7 +231,7 @@ func Register(mux *http.ServeMux, token string) {
 		}
 		f, found := resolve(req.Source)
 		if !found {
-			server.WriteError(w, 404, "Escolha um vídeo primeiro.")
+			server.WriteError(w, 404, "Choose a video first.")
 			return
 		}
 		server.WriteJSON(w, studio.Default.ExportVideo(f.Path, req.Source, f.Name, req.VideoRequest))
@@ -253,7 +253,7 @@ func Register(mux *http.ServeMux, token string) {
 	handle("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
 		fl, isFlusher := w.(http.Flusher)
 		if !isFlusher {
-			server.WriteError(w, 500, "stream indisponível")
+			server.WriteError(w, 500, "stream unavailable")
 			return
 		}
 		w.Header().Set("Content-Type", "text/event-stream")

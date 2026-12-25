@@ -37,8 +37,8 @@ type EncodeResult struct {
 }
 
 var (
-	errEmpty    = errors.New("nenhum quadro para gravar")
-	errCanceled = errors.New("cancelado")
+	errEmpty    = errors.New("no frames to write")
+	errCanceled = errors.New("canceled")
 )
 
 const paletteSamples = 3_000_000

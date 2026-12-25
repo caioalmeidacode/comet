@@ -103,7 +103,7 @@ func openPicker(minimized, shot bool) {
 		if !shot {
 			Default.setCapture(CaptureState{Phase: "idle"})
 		}
-		notify("Comet", "Não foi possível capturar a tela.")
+		notify("Comet", "Could not capture the screen.")
 		return
 	}
 	p.dim = newCanvas(vs.w(), vs.h())
@@ -111,7 +111,7 @@ func openPicker(minimized, shot bool) {
 	if p.dim == nil || p.back == nil {
 		p.free()
 		Default.setCapture(CaptureState{Phase: "idle"})
-		notify("Comet", "Memória insuficiente para a seleção.")
+		notify("Comet", "Not enough memory for the selection.")
 		return
 	}
 	src, dst := p.full.pixels(), p.dim.pixels()
@@ -229,9 +229,9 @@ func (p *picker) paint(hdc uintptr) {
 		label := fmt.Sprintf("%d × %d", sel.w(), sel.h())
 		if !(p.dragging && p.moved) {
 			if p.shot {
-				label = "Clique para capturar esta área  ·  " + label
+				label = "Click to print this area  ·  " + label
 			} else {
-				label = "Clique para gravar esta área  ·  " + label
+				label = "Click to record this area  ·  " + label
 			}
 		}
 		f := font(px(13), 600)
@@ -253,9 +253,9 @@ func (p *picker) paint(hdc uintptr) {
 		line(b, 0, cur.y, p.vs.w(), cur.y, rgbColor(110, 110, 110))
 		line(b, cur.x, 0, cur.x, p.vs.h(), rgbColor(110, 110, 110))
 	}
-	hint := "Arraste para escolher a região  ·  clique numa janela ou tela para pegá-la inteira  ·  Esc cancela"
+	hint := "Drag to choose the region  ·  click a window or screen to take all of it  ·  Esc cancels"
 	if p.shot {
-		hint = "Print  ·  arraste uma região ou clique numa janela ou tela  ·  Esc cancela"
+		hint = "Print  ·  drag a region or click a window or screen  ·  Esc cancels"
 	}
 	f := font(px(14), 500)
 	hw, hh := textWidth(b, hint, f)+px(32), px(38)
@@ -275,7 +275,7 @@ func (p *picker) paint(hdc uintptr) {
 }
 
 func pickerWndProc(hwnd, msg, wParam, lParam uintptr) (result uintptr) {
-	defer guard("a seleção")
+	defer guard("the framing")
 	p := activePicker
 	if p == nil || p.hwnd != hwnd {
 		r, _, _ := procDefWindowProcW.Call(hwnd, msg, wParam, lParam)
