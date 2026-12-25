@@ -255,7 +255,7 @@ func (s *captureSession) begin(format string, cfg Settings) error {
 			return err
 		}
 		s.sink = gifSink{store}
-		rec, err := startRecorder(s.region, w, h, s.sink, min(cfg.FPS, 50), cfg.MaxSeconds*1000, cfg.Cursor)
+		rec, err := startRecorder(s.region, w, h, s.sink, cfg.GifFPS, cfg.MaxSeconds*1000, cfg.Cursor)
 		if err != nil {
 			return err
 		}

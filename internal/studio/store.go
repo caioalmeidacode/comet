@@ -12,6 +12,7 @@ type Settings struct {
 	OutputDir      string  `json:"outputDir"`
 	Format         string  `json:"format"`
 	FPS            int     `json:"fps"`
+	GifFPS         int     `json:"gifFps"`
 	MaxSeconds     int     `json:"maxSeconds"`
 	Cursor         bool    `json:"cursor"`
 	Scale          int     `json:"scale"`
@@ -35,7 +36,7 @@ type Settings struct {
 
 func defaultSettings() Settings {
 	return Settings{
-		OutputDir: defaultOutputDir(), Format: "mp4", FPS: 30, MaxSeconds: 120, Cursor: true, Scale: 100, Dither: 0.55,
+		OutputDir: defaultOutputDir(), Format: "mp4", FPS: 30, GifFPS: 30, MaxSeconds: 120, Cursor: true, Scale: 100, Dither: 0.55,
 		SystemAudio: true, VideoQuality: 0.12, VideoMinutes: 60, PrintKey: true, ShotClipboard: true, ShotSave: true,
 		OptimizeMB: 2, OptimizePx: 850, OptimizeDither: 0.55, ImageMB: 1, AudioFormat: "mp3",
 	}
@@ -50,6 +51,7 @@ func (s *Settings) sanitize() {
 		s.Format = "mp4"
 	}
 	s.FPS = min(max(s.FPS, 5), 60)
+	s.GifFPS = min(max(s.GifFPS, 5), 50)
 	if s.VideoQuality <= 0 {
 		s.VideoQuality = d.VideoQuality
 	}
