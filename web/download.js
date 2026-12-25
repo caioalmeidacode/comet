@@ -45,7 +45,7 @@ const Dl = {
   setupHTML() {
     const s = this.setup;
     if (!this.busy) return `<div id="dl-setup"></div>`;
-    const text = s ? `Preparing the downloader, only this once: ${esc(s.stage)}  ${Math.round(s.progress * 100)}%` : "Reading the link…";
+    const text = s ? `Preparing the downloader, only this once: ${esc(s.stage)}, ${Math.round(s.progress * 100)}%` : "Reading the link…";
     return `<div id="dl-setup">${working(text)}${progress(s ? s.progress : 0, !s)}</div>`;
   },
 };
@@ -61,25 +61,17 @@ view("download", {
     const d = Dl, info = d.info, p = d.prefs;
     const jobs = Object.values(S.jobs).filter(j => j.kind === "download").sort((a, b) => b.created - a.created);
     const n = d.chosen().length;
-    return `<div class="bench">
-      <div class="table">
-        <div class="linkbar"><input class="input" id="dl-url" aria-label="Link" placeholder="Paste a link to a video, song or playlist" value="${esc(d.link)}" spellcheck="false"><button class="btn primary" id="dl-probe" ${d.busy ? "disabled" : ""}>Look up</button></div>
-        ${d.setupHTML()}
-        ${d.error ? `<div class="jerr">${esc(d.error)}</div>` : ""}
-        ${info ? `<div class="found"><b>${esc(info.title || info.entries[0].title)}</b><span class="mono">${esc(info.site || "")}  ${info.playlist ? `${n} of ${info.entries.length}` : dur(info.entries[0].duration)}</span></div>` : ""}
-        ${info && info.playlist ? `<div class="bar"><button class="btn sm" id="dl-all">All</button><button class="btn sm" id="dl-none">None</button></div>
-        <div class="dl-list">${info.entries.map(e => `<button class="${d.picked.has(e.index) ? "on" : ""}" data-ix="${e.index}"><i>${svg("check")}</i><span class="mono">${e.index}</span><b>${esc(e.title)}</b><span class="mono">${dur(e.duration)}</span></button>`).join("")}</div>` : ""}
-        ${jobs.length ? `<div class="bar"><b>Downloads</b><span class="grow"></span><button class="btn sm" id="clear-jobs">Clear finished</button></div><div class="jobs">${jobs.map(jobRow).join("")}</div>` : ""}
-        ${!info && !jobs.length && !d.busy ? `<p class="hint">YouTube and hundreds of other sites. The files land on the film below, ready to edit.</p>` : ""}
-      </div>
-      <div class="controls">
-        <h2>Save as</h2>
-        ${field("What", "", seg("dl-kind", [["video", "Video"], ["audio", "Sound only"]], p.audio ? "audio" : "video"))}
-        ${p.audio ? field("MP3 quality", "192 already sounds like the original for almost everything", seg("dl-br", [[128, "128"], [192, "192"], [320, "320"]], p.bitrate) + "<span>kbps</span>")
-        : field("Up to", "H.264 when the site has it; above 1080p it is usually VP9 or AV1", seg("dl-h", [[0, "Best"], [1080, "1080p"], [720, "720p"], [480, "480p"]], p.height))}
-        <button class="btn primary" id="dl-go" ${n ? "" : "disabled"}>${n > 1 ? `Download ${n} items` : "Download"}</button>
-      </div>
-    </div>`;
+    const downloads = jobs.length ? `<section class="results"><div class="bar"><h2>Downloads</h2><span class="grow"></span>${jobs.some(j => j.done) ? `<button class="btn" id="clear-jobs">Clear finished</button>` : ""}</div><div class="jobs">${jobs.map(jobRow).join("")}</div></section>` : "";
+    return `<h1>Paste a link</h1><p>A video, a song or a whole playlist, from YouTube and hundreds of other sites.</p>
+      <div class="linkbar"><input class="input" id="dl-url" aria-label="Link" placeholder="https://" value="${esc(d.link)}" spellcheck="false"><button class="btn primary" id="dl-probe" ${d.busy ? "disabled" : ""}>Find it</button></div>
+      ${d.setupHTML()}${d.error ? `<div class="jerr">${esc(d.error)}</div>` : ""}
+      ${info ? `<section class="found"><h2>${esc(info.title || info.entries[0].title)}</h2><p>${[info.site, info.playlist ? `${n} of ${info.entries.length} chosen` : dur(info.entries[0].duration)].filter(Boolean).map(esc).join(", ")}</p>
+        ${info.playlist ? `<div class="btns"><button class="btn" id="dl-all">Choose all</button><button class="btn" id="dl-none">Choose none</button></div>
+        <div class="dl-list">${info.entries.map(e => `<button class="${d.picked.has(e.index) ? "on" : ""}" role="checkbox" aria-checked="${d.picked.has(e.index)}" data-ix="${e.index}"><i>${svg("check")}</i><b>${esc(e.title)}</b><span>${dur(e.duration)}</span></button>`).join("")}</div>` : ""}
+        <div class="pair">${field("Save", "", seg("dl-kind", [["video", "Video"], ["audio", "Only the sound"]], p.audio ? "audio" : "video"))}
+        ${p.audio ? field("MP3 quality", "", seg("dl-br", [[128, "128"], [192, "192"], [320, "320"]], p.bitrate) + "<i>kbps</i>") : field("Up to", "", seg("dl-h", [[0, "Best"], [1080, "1080p"], [720, "720p"], [480, "480p"]], p.height))}</div>
+        <button class="btn primary start" id="dl-go" ${n ? "" : "disabled"}>Download${n > 1 ? ` ${n} items` : ""}</button></section>` : ""}
+      ${downloads}`;
   },
   bind() {
     const d = Dl, input = $("#dl-url");
@@ -98,7 +90,7 @@ view("download", {
     bindSeg(document, "dl-kind", v => { d.prefs.audio = v === "audio"; d.save(); render(true); });
     bindSeg(document, "dl-br", v => { d.prefs.bitrate = +v; d.save(); });
     bindSeg(document, "dl-h", v => { d.prefs.height = +v; d.save(); });
-    $("#dl-go").onclick = () => d.start();
+    if ($("#dl-go")) $("#dl-go").onclick = () => d.start();
     const cj = $("#clear-jobs");
     if (cj) cj.onclick = () => act(() => api("POST", "/api/jobs/clear"));
     bindJobs(document);

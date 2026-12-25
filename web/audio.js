@@ -166,6 +166,23 @@ const AudioEd = {
     return Math.min(this.playing.to, this.playing.from + (this.ctx.currentTime - this.playing.at) * this.rate());
   },
 
+  exportSheet() {
+    this.stop(); this.sync();
+    sheet("Export", () => {
+      const f = S.st.settings.audioFormat, job = this.job && S.jobs[this.job];
+      return `<p class="outcome"><b>${secs(this.ms(this.frames()))}</b><span>${nf(this.rate() / 1000, 1)} kHz</span></p>
+        ${field("Format", { mp3: "Plays everywhere.", m4a: "Smaller, for phones and the web.", wav: "Loses nothing, for editing again." }[f], seg("afmt", [["mp3", "MP3"], ["m4a", "M4A"], ["wav", "WAV"]], f))}
+        <button class="btn primary start" id="a-export" ${job && !job.done ? "disabled" : ""}>Export ${f.toUpperCase()}</button>
+        ${job ? `<div class="jobs">${jobRow(job)}</div>` : ""}`;
+    }, (el, draw) => {
+      bindSeg(el, "afmt", v => saveSettings({ audioFormat: v }).then(draw));
+      $("#a-export", el).onclick = async () => {
+        const r = await act(() => api("POST", `/api/audio/${this.t.id}/export`, { format: S.st.settings.audioFormat }));
+        if (r) { S.jobs[r.id] ||= r; this.job = r.id; draw(); }
+      };
+    });
+  },
+
   stop() {
     if (this.node) {
       const n = this.node; this.node = null;
@@ -196,16 +213,16 @@ const AudioEd = {
     set("a-next", this.last && this.last.options > 1);
     const pl = $("#a-play"); if (pl) pl.innerHTML = svg(this.playing ? "pause" : "play");
     const info = $("#a-sel");
-    if (info) info.innerHTML = r ? `<b>${stamp(this.ms(r.a))}</b> → <b>${stamp(this.ms(r.b))}</b> <span class="of"> ${nf(this.ms(r.b - r.a) / 1000, 2)} s</span>` : `<span class="of">Drag over the wave to select a stretch</span>`;
+    if (info) info.innerHTML = r ? `<b>${stamp(this.ms(r.a))}</b> to <b>${stamp(this.ms(r.b))}</b> <span> selected, ${nf(this.ms(r.b - r.a) / 1000, 2)} s</span>` : `<span>Drag across the wave to select a part</span>`;
     const res = $("#a-result");
     if (res) {
       const l = this.last;
-      res.innerHTML = l && l.options ? `<span>${esc(l.note)}</span><span class="grow"></span><button class="btn sm" id="a-hear2">Listen</button><button class="btn sm" id="a-next2" ${l.options > 1 ? "" : "disabled"}>Another match</button>` : "";
+      res.innerHTML = l && l.options ? `<span>${esc(l.note)}</span><span class="grow"></span><button class="btn" id="a-hear2">Listen</button><button class="btn" id="a-next2" ${l.options > 1 ? "" : "disabled"}>Another match</button>` : "";
       res.hidden = !(l && l.options);
       const h2 = $("#a-hear2"); if (h2) h2.onclick = () => this.around(this.selRange());
       const n2 = $("#a-next2"); if (n2) n2.onclick = () => this.run("next");
     }
-    const len = $("#a-length"); if (len && this.t) len.textContent = `${secs(this.ms(this.frames()))}  ${nf(this.rate() / 1000, 1)} kHz`;
+    const len = $("#a-length"); if (len && this.t) len.textContent = secs(this.ms(this.frames()));
     const st = $("#a-status"); if (st) st.innerHTML = this.busy ? `<span class="dot live"></span>Working…` : "";
   },
 
@@ -254,7 +271,7 @@ const AudioEd = {
       const y0 = mid - hi * amp, y1 = mid - lo * amp;
       g.fillRect(x, y0, 1, Math.max(1, y1 - y0));
     }
-    g.fillStyle = "rgba(255,255,255,.35)"; g.font = `${10 * dpr}px "Geist Mono", monospace`;
+    g.fillStyle = "rgba(255,255,255,.6)"; g.font = `500 ${12 * dpr}px Barlow, sans-serif`;
     const secsSpan = span / this.rate();
     const step = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find(s => secsSpan / s <= W / (90 * dpr)) || 600;
     for (let t = Math.ceil(this.view.s / this.rate() / step) * step; t * this.rate() < this.view.e; t += step) {
@@ -318,49 +335,42 @@ const CENSOR = {
 };
 
 view("audio", {
-  takes: it => it.type === "audio" || it.type === "video",
-  take: it => AudioEd.open(it.id),
+  open() {
+    const a = AudioEd;
+    return a.t && a.L ? { name: a.t.name, facts: `<span id="a-length">${secs(a.ms(a.frames()))}</span>`, actions: `<button class="btn" id="achange">Close file</button><button class="btn primary" id="a-export-open">Export</button>` } : null;
+  },
+  bindHead(head) {
+    const c = $("#achange", head), a = AudioEd;
+    if (!c) return;
+    c.onclick = () => { a.stop(); api("DELETE", `/api/audio/${a.t.id}`).catch(() => { }); a.t = null; a.L = a.R = null; render(); };
+    $("#a-export-open", head).onclick = () => a.exportSheet();
+  },
   html() {
     const a = AudioEd;
-    if (!a.t) return `<div class="solo">${dropHTML("adrop", "Drop a song, a podcast or a video", "MP3 WAV M4A FLAC WMA", a.loading && "Opening and decoding…")}</div>`;
-    const fmt = S.st.settings.audioFormat;
-    const job = a.job && S.jobs[a.job];
-    return `<div class="recorder">
-      <div class="bar">
-        <button class="btn icon" id="a-play" title="Play (Space)">${svg("play")}</button>
-        <span class="mono tc" id="a-time">0:00.00</span>
-        <div id="a-sel" class="mono"></div>
-        <span class="phase" id="a-status"></span>
+    if (!a.t) return dropHTML("adrop", "Drop a song, a podcast or a video", "MP3, WAV, M4A, FLAC, WMA or the sound of a video", a.loading && "Opening and decoding…");
+    return `<div class="transport">
+        <button class="play" id="a-play" title="Play (Space)">${svg("play")}</button>
+        <span class="time"><b id="a-time">0:00.00</b></span><div id="a-sel"></div><span class="soft" id="a-status"></span>
         <span class="grow"></span>
-        <button class="btn sm icon" id="a-zout" title="Zoom out">−</button><button class="btn sm icon" id="a-zin" title="Zoom in">+</button>
-        <button class="btn sm" id="a-zsel" data-need-sel>Zoom to selection</button><button class="btn sm" id="a-fit">Whole track</button>
-        <button class="btn sm" id="a-undo" title="Ctrl+Z">Undo</button><button class="btn sm" id="a-redo" title="Ctrl+Y">Redo</button>
+        <span class="group"><button class="btn" id="a-undo" title="Ctrl+Z">Undo</button><button class="btn" id="a-redo" title="Ctrl+Y">Redo</button></span>
       </div>
       <canvas id="wave"></canvas>
-      <canvas id="mini"></canvas>
+      <div class="under"><canvas id="mini"></canvas><span class="group"><button class="btn icon" id="a-zout" title="Zoom out">−</button><button class="btn icon" id="a-zin" title="Zoom in">+</button><button class="btn" id="a-zsel" data-need-sel>Selection</button><button class="btn" id="a-fit">All</button></span></div>
       <div class="fillres" id="a-result" hidden></div>
       <div class="desk">
-        <section><h2>Censor</h2>
-          ${seg("cmode", [["fill", "Fill"], ["remove", "Remove"], ["mute", "Mute"], ["bleep", "Bleep"]], a.mode)}
-          <p class="hint">${CENSOR[a.mode]}</p>
-          <div class="row"><button class="btn primary" id="a-censor" data-need-sel>Censor selection</button><button class="btn" id="a-hear" data-need-sel title="Plays 2.5 s before and after">Listen around it</button></div>
+        <section><h2>Censor the selection</h2>
+          ${seg("cmode", [["fill", "Fill with music"], ["remove", "Remove"], ["mute", "Mute"], ["bleep", "Bleep"]], a.mode)}
+          <p>${CENSOR[a.mode]}</p>
+          <div class="btns"><button class="btn primary" id="a-censor" data-need-sel>Censor</button><button class="btn" id="a-hear" data-need-sel title="Plays 2.5 s before and after">Listen around it</button></div>
         </section>
-        <section><h2>Edit</h2>
-          <div class="keysgrid">
-            <button class="btn" data-op="delete" data-need-sel>Cut out</button><button class="btn" data-op="keep" data-need-sel>Keep only this</button>
-            <button class="btn" data-op="fadein" data-need-sel>Fade in</button><button class="btn" data-op="fadeout" data-need-sel>Fade out</button>
-            <button class="btn" data-op="gain" data-v="-3" data-need-sel>−3 dB</button><button class="btn" data-op="gain" data-v="3" data-need-sel>+3 dB</button>
-            <button class="btn" data-op="normalize" data-need-sel>Normalize</button>
+        <section><h2>Edit the selection</h2>
+          <div class="ops">
+            <span>Length</span><div><button class="btn" data-op="delete" data-need-sel>Cut out</button><button class="btn" data-op="keep" data-need-sel>Keep only this</button></div>
+            <span>Fade</span><div><button class="btn" data-op="fadein" data-need-sel>In</button><button class="btn" data-op="fadeout" data-need-sel>Out</button></div>
+            <span>Volume</span><div><button class="btn" data-op="gain" data-v="-3" data-need-sel>Quieter</button><button class="btn" data-op="gain" data-v="3" data-need-sel>Louder</button><button class="btn" data-op="normalize" data-need-sel>Level out</button></div>
           </div>
         </section>
-        <section><h2>${esc(a.t.name)}</h2>
-          <p class="mono of" id="a-length"></p>
-          ${seg("afmt", [["mp3", "MP3"], ["m4a", "M4A"], ["wav", "WAV"]], fmt)}
-          <div class="row"><button class="btn primary" id="a-export" ${job && !job.done ? "disabled" : ""}>Export ${fmt.toUpperCase()}</button><button class="btn" id="achange">Close</button></div>
-          ${job ? `<div class="jobs">${jobRow(job)}</div>` : ""}
-        </section>
-      </div>
-    </div>`;
+      </div>`;
   },
   bind() {
     const a = AudioEd;
@@ -368,7 +378,6 @@ view("audio", {
       dropZone($("#adrop"), ACCEPT.audio, false, fs => a.upload(fs));
       return;
     }
-    $("#achange").onclick = () => { a.stop(); api("DELETE", `/api/audio/${a.t.id}`).catch(() => { }); a.t = null; a.L = a.R = null; render(true); };
     const cv = $("#wave"), mini = $("#mini");
     const fAt = e => { const r = cv.getBoundingClientRect(); return Math.max(0, Math.min(a.frames(), a.x2f(e.clientX - r.left, r.width))); };
     cv.onpointerdown = e => {
@@ -421,11 +430,6 @@ view("audio", {
     $$("[data-op]").forEach(b => b.onclick = () => { const r = a.selRange(); if (r) a.run("edit", { op: b.dataset.op, a: r.a, b: r.b, value: +(b.dataset.v || 0) }); });
     $("#a-undo").onclick = () => a.run("undo");
     $("#a-redo").onclick = () => a.run("redo");
-    bindSeg(document, "afmt", v => saveSettings({ audioFormat: v }).then(() => render(true)));
-    $("#a-export").onclick = async () => {
-      const r = await act(() => api("POST", `/api/audio/${a.t.id}/export`, { format: S.st.settings.audioFormat }));
-      if (r) { S.jobs[r.id] ||= r; a.job = r.id; render(true); }
-    };
     bindJobs(document);
     document.onkeydown = e => {
       if (e.target.closest("input")) return;
@@ -444,5 +448,5 @@ view("audio", {
     requestAnimationFrame(() => a.draw());
   },
   leave() { AudioEd.stop(); document.onkeydown = null; this.ro?.disconnect(); },
-  onJob(j, prev) { if (j.id === AudioEd.job && j.done && !(prev && prev.done)) render(true); },
+  onJob(j, prev) { if (j.id === AudioEd.job && j.done && !(prev && prev.done)) { const s = $("#sheet"); if (s) s.draw(); else if (!j.error) toast(`${j.item?.name || "The sound"} is ready.`); } },
 });

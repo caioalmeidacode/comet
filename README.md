@@ -12,17 +12,17 @@ Screen capture and digital editing for Windows in one app: video and GIF recordi
 | Optimize | Queue of GIFs, PNGs and JPEGs fitted under a size limit (MB) and a maximum side (px); output files get a random id |
 | Cut | Trim, cut out spans, crop and scale; exports MP4 or GIF |
 | Sound | Waveform editor with undo: censor (fill, remove, mute, bleep), delete, keep, fades, gain, normalize; exports MP3, M4A or WAV |
-| Contact sheet | Every capture and export, with preview, copy to clipboard, reveal, open in an editor and delete |
+| Files | Every capture and export, with preview, copy to clipboard, reveal, open in an editor and delete |
 
 ## Interface
 
-The window is the back of a camera.
-
-| Part | Use |
+| Place | Holds |
 | --- | --- |
-| Viewfinder | State of the capture and its parameters; the shutter starts a take. In the editors it holds the file being worked on |
-| Mode strip | One mode per module, under the viewfinder |
-| Film | Every file, newest first, always in sight. In an editor a click loads the frame and the ones it cannot open are dimmed; elsewhere it opens the preview |
+| Capture | Video, GIF and Print side by side, each with its own start button and options |
+| Edit | Cut a video, Edit sound, Optimize. A file dropped or chosen opens the tool in the whole window; output options live in its Export panel |
+| Download | Link, choice of items, quality and the downloads in progress |
+| Files | Every capture and export, filtered by type; a click opens the preview and its actions |
+| Settings | Output folder and shortcuts |
 
 ## Censor modes
 

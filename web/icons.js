@@ -3,6 +3,7 @@ const P = {
   play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  back: '<path d="M14 5l-7 7 7 7"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
 };
 

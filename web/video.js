@@ -58,6 +58,41 @@ const VideoEd = {
 
   length() { return this.keep().reduce((a, s) => a + s.to - s.from, 0); },
 
+  exportSheet() {
+    $("#vid")?.pause();
+    sheet("Export", () => {
+      const v = this, o = v.defaults(), job = v.job && S.jobs[v.job], running = job && !job.done, gif = o.format === "gif";
+      return `<p class="outcome"><b>${secs(v.length())}</b><span>${v.crop ? `${v.crop.w}×${v.crop.h}` : `${v.src.width}×${v.src.height}`}</span></p>
+        ${field("Format", "", seg("vfmt", [["mp4", "MP4 video"], ["gif", "GIF"]], o.format))}
+        ${field("Longest side", "", presets("vpx", gif ? [0, 1280, 850, 640] : [0, 1920, 1280, 854], o.maxPx, x => x || "Same"))}
+        ${gif ? `${field("Frames per second", "", seg("vfps", [[10, "10"], [15, "15"], [20, "20"], [30, "30"]], o.fps))}
+        ${field("Largest file", "", presets("vmb", [2, 5, 8, 0], o.mb, x => x ? x + " MB" : "Any"))}
+        ${field("Colors", "", seg("vdither", DITHER, o.dither))}` : `${field("Quality", "", seg("vq2", QUALITY, o.quality))}
+        ${v.src.audio ? field("Sound", "", onOff("vmute", !o.mute, "Sound") + (o.mute ? "" : `<input type="range" id="vvol" aria-label="Volume" min="0" max="2" step="0.05" value="${o.volume}"><i id="vvol-l">${Math.round(o.volume * 100)}%</i>`)) : ""}`}
+        <button class="btn primary start" id="vexport" ${running || v.length() < 100 ? "disabled" : ""}>Export ${gif ? "GIF" : "MP4"}</button>
+        ${job ? `<div class="jobs">${jobRow(job)}</div>` : ""}`;
+    }, (el, draw) => {
+      const v = this, o = v.defaults();
+      bindSeg(el, "vfmt", x => { o.format = x; o.maxPx = 0; draw(); });
+      bindSeg(el, "vq2", x => { o.quality = +x; });
+      bindSeg(el, "vfps", x => { o.fps = +x; });
+      bindSeg(el, "vdither", x => { o.dither = +x; });
+      $$("[data-preset]", el).forEach(p => p.onclick = e => {
+        const b = e.target.closest("button"); if (!b) return;
+        $$("button", p).forEach(x => x.classList.toggle("on", x === b));
+        if (p.dataset.preset === "vpx") o.maxPx = +b.dataset.v; else o.mb = +b.dataset.v;
+      });
+      bindOnOff("vmute", on => { o.mute = !on; draw(); });
+      const vol = $("#vvol", el);
+      if (vol) vol.oninput = () => { o.volume = +vol.value; $("#vvol-l").textContent = Math.round(o.volume * 100) + "%"; };
+      $("#vexport", el).onclick = async () => {
+        const edit = { keep: v.keep(), crop: v.crop, maxPx: o.maxPx, mute: o.mute, volume: o.volume, quality: o.quality, fps: o.format === "gif" ? o.fps : 0 };
+        const r = await act(() => api("POST", "/api/video/export", { source: v.src.token, edit, format: o.format, gif: { maxBytes: Math.round(o.mb * 1e6), maxPx: o.maxPx, dither: o.dither } }));
+        if (r) { S.jobs[r.id] ||= r; v.job = r.id; draw(); }
+      };
+    });
+  },
+
   skip(ms) {
     if (ms < this.trim.from) return this.trim.from;
     for (const c of this.cuts) if (ms >= c.from && ms < c.to) return c.to;
@@ -73,7 +108,7 @@ function videoTimeline() {
     <div class="vt-thumbs">${v.thumbs.map(t => `<img src="${t}" alt="">`).join("")}</div>
     <div class="vt-shade" style="left:0;width:${vtPct(v.trim.from)}"></div>
     <div class="vt-shade" style="left:${vtPct(v.trim.to)};right:0"></div>
-    ${v.cuts.map((c, i) => `<div class="vt-cut" style="left:${vtPct(c.from)};width:${vtPct(c.to - c.from)}"><button data-uncut="${i}" title="Put it back">${svg("x")}</button></div>`).join("")}
+    ${v.cuts.map((c, i) => `<div class="vt-cut" style="left:${vtPct(c.from)};width:${vtPct(c.to - c.from)}"><button data-uncut="${i}" title="Put this part back">${svg("x")}</button></div>`).join("")}
     ${v.sel ? `<div class="vt-sel" style="left:${vtPct(Math.min(v.sel.a, v.sel.b))};width:${vtPct(Math.abs(v.sel.b - v.sel.a))}"></div>` : ""}
     <div class="vt-handle" data-h="from" style="left:${vtPct(v.trim.from)}"></div>
     <div class="vt-handle" data-h="to" style="left:${vtPct(v.trim.to)}"></div>
@@ -82,49 +117,32 @@ function videoTimeline() {
 }
 
 view("cut", {
-  takes: it => it.type === "video",
-  take: it => VideoEd.open(it.id),
+  open() {
+    const v = VideoEd;
+    return v.src ? { name: v.src.name, facts: `${v.src.width}×${v.src.height}, ${secs(v.src.duration)}${v.src.audio ? "" : ", silent"}`, actions: `<button class="btn" id="vchange">Close file</button><button class="btn primary" id="vexport-open">Export</button>` } : null;
+  },
+  bindHead(head) {
+    const c = $("#vchange", head);
+    if (c) { c.onclick = () => { VideoEd.reset(null); render(); }; $("#vexport-open", head).onclick = () => VideoEd.exportSheet(); }
+  },
   html() {
-    const v = VideoEd, o = v.defaults();
-    if (!v.src) return `<div class="solo">${dropHTML("vdrop", "Drop a video", "MP4 MOV MKV AVI WMV", v.loading && "Loading…")}</div>`;
-    const len = v.length();
-    const job = v.job && S.jobs[v.job];
-    const running = job && !job.done;
-    return `<div class="bench cutting">
-      <div class="table">
-        <div class="stage ${v.cropMode ? "cropping" : ""}" id="stage">
-          <video id="vid" src="${media(v.src.token)}" preload="auto" playsinline></video>
-          <div class="crop-layer" id="crop-layer">${v.crop ? `<div class="crop-box" id="crop-box"></div>` : ""}</div>
-          <div class="no-preview" id="nopv" hidden>This video cannot be shown here, but it still exports.</div>
-        </div>
-        <div class="bar">
-          <button class="btn icon" id="vplay" title="Play (Space)">${svg("play")}</button>
-          <span class="mono tc" id="vtime">0:00.00</span><span class="mono of">/ ${stamp(v.src.duration)}</span>
-          <span class="grow"></span>
-          <button class="btn sm" id="mark-in" title="Key [">Start here</button>
-          <button class="btn sm" id="mark-out" title="Key ]">End here</button>
-          <button class="btn sm" id="vcut" ${v.sel ? "" : "disabled"} title="Delete">Remove selection</button>
-          <button class="btn sm ${v.cropMode ? "primary" : ""}" id="vcrop">${v.cropMode ? "Done" : "Crop"}</button>
-          ${v.crop ? `<button class="btn sm" id="vuncrop">No crop</button>` : ""}
-        </div>
-        ${videoTimeline()}
-        <p class="hint">${v.cropMode ? "Drag over the picture to choose the area." : "Drag the white handles to trim. Drag over the strip to select a stretch in the middle."}</p>
+    const v = VideoEd;
+    v.defaults();
+    if (!v.src) return dropHTML("vdrop", "Drop a video", "MP4, MOV, MKV, AVI or WMV", v.loading && "Loading…");
+    return `<div class="stage ${v.cropMode ? "cropping" : ""}" id="stage">
+        <video id="vid" src="${media(v.src.token)}" preload="auto" playsinline></video>
+        <div class="crop-layer" id="crop-layer">${v.crop ? `<div class="crop-box" id="crop-box"></div>` : ""}</div>
+        <div class="no-preview" id="nopv" hidden>This video cannot be shown here, but it still exports.</div>
       </div>
-      <div class="controls">
-        <div class="source"><b>${esc(v.src.name)}</b><span class="mono">${v.src.width}×${v.src.height}  ${secs(v.src.duration)}${v.src.audio ? "" : "  silent"}</span><button class="btn sm" id="vchange">Close</button></div>
-        <h2>Result</h2>
-        <div class="result mono">${secs(len)}<br>${v.crop ? `${v.crop.w}×${v.crop.h}` : `${v.src.width}×${v.src.height}`}</div>
-        ${field("Format", "", seg("vfmt", [["mp4", "MP4"], ["gif", "GIF"]], o.format))}
-        ${field("Longest side", "", presets("vpx", [0, 1920, 1280, 854], o.maxPx, x => x || "same"))}
-        ${o.format === "mp4" ? `${field("Quality", "", seg("vq2", QUALITY, o.quality))}
-        ${v.src.audio ? field("Sound", "", onOff("vmute", !o.mute) + (o.mute ? "" : `<input type="range" id="vvol" aria-label="Volume" min="0" max="2" step="0.05" value="${o.volume}"><span class="mono" id="vvol-l">${Math.round(o.volume * 100)}%</span>`)) : ""}` : `
-        ${field("Frames per second", "", seg("vfps", [[10, "10"], [15, "15"], [20, "20"], [30, "30"]], o.fps))}
-        ${field("Largest file", "MB", presets("vmb", [2, 5, 8, 0], o.mb, x => x || "none"))}
-        ${field("Colors", "", seg("vdither", DITHER, o.dither))}`}
-        <button class="btn primary" id="vexport" ${running || len < 100 ? "disabled" : ""}>Export ${o.format.toUpperCase()}</button>
-        ${job ? `<div class="jobs">${jobRow(job)}</div>` : ""}
+      <div class="transport">
+        <button class="play" id="vplay" title="Play (Space)">${svg("play")}</button>
+        <span class="time"><b id="vtime">0:00.00</b> of ${stamp(v.src.duration)}</span>
+        ${v.cropMode ? `<span class="soft">Drag over the picture to choose what stays.</span><span class="grow"></span>${v.crop ? `<button class="btn" id="vuncrop">Whole picture</button>` : ""}<button class="btn primary" id="vcrop">Done</button>`
+        : `<span class="grow"></span><span class="group"><button class="btn" id="mark-in" title="Key [">Start here</button><button class="btn" id="mark-out" title="Key ]">End here</button></span>
+        <button class="btn" id="vcut" ${v.sel ? "" : "disabled"} title="Delete">Remove selection</button><button class="btn" id="vcrop">Crop${v.crop ? ` ${v.crop.w}×${v.crop.h}` : ""}</button>`}
       </div>
-    </div>`;
+      ${videoTimeline()}
+      <p class="tip"><span>Drag the white ends to trim, or drag across the middle to select a part to remove.</span><b>${secs(v.length())} left</b></p>`;
   },
   bind() {
     const v = VideoEd, o = v.defaults();
@@ -132,7 +150,6 @@ view("cut", {
       dropZone($("#vdrop"), ACCEPT.video, false, fs => v.upload(fs));
       return;
     }
-    $("#vchange").onclick = () => { v.reset(null); render(true); };
     const vid = $("#vid"), head = $("#vt-head"), vt = $("#vt");
     const now = () => vid.currentTime * 1000;
     const tick = () => {
@@ -163,9 +180,9 @@ view("cut", {
     };
     $("#vplay").onclick = toggle;
     vid.onclick = () => { if (!v.cropMode) toggle(); };
-    $("#mark-in").onclick = () => { v.trim.from = Math.min(now(), v.trim.to - 100); render(true); };
-    $("#mark-out").onclick = () => { v.trim.to = Math.max(now(), v.trim.from + 100); render(true); };
-    $("#vcut").onclick = () => {
+    if ($("#mark-in")) $("#mark-in").onclick = () => { v.trim.from = Math.min(now(), v.trim.to - 100); render(true); };
+    if ($("#mark-out")) $("#mark-out").onclick = () => { v.trim.to = Math.max(now(), v.trim.from + 100); render(true); };
+    if ($("#vcut")) $("#vcut").onclick = () => {
       if (!v.sel) return;
       const a = Math.min(v.sel.a, v.sel.b), b = Math.max(v.sel.a, v.sel.b);
       v.cuts.push({ from: a, to: b }); v.sel = null; render(true);
@@ -262,34 +279,15 @@ view("cut", {
       }
     }
 
-    bindSeg(document, "vfmt", x => { o.format = x; render(true); });
-    bindSeg(document, "vq2", x => { o.quality = +x; });
-    bindSeg(document, "vfps", x => { o.fps = +x; });
-    bindSeg(document, "vdither", x => { o.dither = +x; });
-    $$("[data-preset]").forEach(p => p.onclick = e => {
-      const b = e.target.closest("button"); if (!b) return;
-      $$("button", p).forEach(x => x.classList.toggle("on", x === b));
-      if (p.dataset.preset === "vpx") o.maxPx = +b.dataset.v;
-      if (p.dataset.preset === "vmb") o.mb = +b.dataset.v;
-    });
-    bindOnOff("vmute", on => { o.mute = !on; render(true); });
-    const vol = $("#vvol");
-    if (vol) vol.oninput = () => { o.volume = +vol.value; $("#vvol-l").textContent = Math.round(o.volume * 100) + "%"; };
-    $("#vexport").onclick = async () => {
-      const edit = { keep: v.keep(), crop: v.crop, maxPx: o.maxPx, mute: o.mute, volume: o.volume, quality: o.quality, fps: o.format === "gif" ? o.fps : 0 };
-      const r = await act(() => api("POST", "/api/video/export", { source: v.src.token, edit, format: o.format, gif: { maxBytes: Math.round(o.mb * 1e6), maxPx: o.maxPx, dither: o.dither } }));
-      if (r) { S.jobs[r.id] ||= r; v.job = r.id; render(true); }
-    };
-    bindJobs(document);
     this.key = e => {
       if (e.target.closest("input")) return;
       if (e.code === "Space") { e.preventDefault(); toggle(); }
-      if (e.key === "i" || e.key === "[") $("#mark-in").click();
-      if (e.key === "o" || e.key === "]") $("#mark-out").click();
-      if ((e.key === "Delete" || e.key === "Backspace") && v.sel) $("#vcut").click();
+      if (e.key === "i" || e.key === "[") $("#mark-in")?.click();
+      if (e.key === "o" || e.key === "]") $("#mark-out")?.click();
+      if ((e.key === "Delete" || e.key === "Backspace") && v.sel) $("#vcut")?.click();
     };
     document.onkeydown = this.key;
   },
   leave() { document.onkeydown = null; const vid = $("#vid"); if (vid) vid.pause(); },
-  onJob(j, prev) { if (j.id === VideoEd.job && j.done && !(prev && prev.done)) render(true); },
+  onJob(j, prev) { if (j.id === VideoEd.job && j.done && !(prev && prev.done)) { const s = $("#sheet"); if (s) s.draw(); else if (!j.error) toast(`${j.item?.name || "The video"} is ready.`); } },
 });
