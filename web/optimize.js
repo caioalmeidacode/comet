@@ -49,7 +49,7 @@ const Opt = {
 };
 
 function presets(name, vals, cur, label) {
-  return `<div class="presets" data-preset="${name}">${vals.map(v => `<button data-v="${v}" class="${+cur === v ? "on" : ""}">${label(v)}</button>`).join("")}</div>`;
+  return `<div class="seg" data-preset="${name}">${vals.map(v => `<button data-v="${v}" class="${+cur === v ? "on" : ""}">${label(v)}</button>`).join("")}</div>`;
 }
 
 const field = (label, hint, control) => `<div class="field"><b>${label}</b>${hint ? `<span>${hint}</span>` : ""}<div class="ctl">${control}</div></div>`;

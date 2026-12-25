@@ -136,21 +136,31 @@ async function upload(file) {
 
 const pendingJobs = kinds => Object.values(S.jobs).filter(j => !j.done && kinds.includes(j.kind)).length;
 
+const HINTS = {
+  cut: [["Space", "Play"], ["[", "Start here"], ["]", "End here"], ["Del", "Remove selection"]],
+  audio: [["Space", "Play"], ["Ctrl+Z", "Undo"], ["Ctrl+Y", "Redo"]],
+};
+
 function renderHead() {
-  const head = $("#head"), ed = EDITORS[S.view];
+  const head = $("#bar"), ed = EDITORS[S.view];
   if (ed) {
     const d = VIEWS[S.view].open();
     head.className = "in-tool";
-    head.innerHTML = `<button class="back" data-go="edit">${svg("back")}Edit</button><h1>${ed.title}</h1>${d ? `<p><b>${esc(d.name)}</b> ${d.facts}</p>` : ""}<span class="grow"></span>${d ? d.actions : ""}`;
+    head.innerHTML = `<button class="back" data-go="edit">${svg("back")}Edit</button><h1>${ed.title}</h1>${d ? `<p><b>${esc(d.name)}</b>${d.facts}</p>` : ""}<span class="hatch"></span>${d ? d.actions : ""}`;
     VIEWS[S.view].bindHead?.(head);
   } else {
-    head.className = "";
     const count = { edit: pendingJobs(["gif", "image", "video", "audio"]), download: pendingJobs(["download"]) };
-    if (!$("#logo")) { head.innerHTML = `<canvas id="logo"></canvas><nav></nav><span class="grow"></span><button class="quiet" data-go="settings">Settings</button>`; Comet.attach($("#logo"), { line: 1.1, scale: 1.3 }); }
-    $("nav", head).innerHTML = PLACES.map(([v, l]) => `<button data-go="${v}" ${S.view === v ? `aria-current="page"` : ""}>${l}${count[v] ? `<i>${count[v]}</i>` : ""}</button>`).join("");
-    $(".quiet", head).toggleAttribute("aria-current", S.view === "settings");
+    if (!$("#logo")) {
+      head.className = "";
+      head.innerHTML = `<div class="mark"><canvas id="logo"></canvas><b>Comet</b></div><nav id="nav"></nav><div class="bar-end"><button class="btn" id="to-settings" data-go="settings">Settings</button></div>`;
+      Comet.attach($("#logo"), { line: 1.1, scale: 1.3 });
+    }
+    $("#nav").innerHTML = PLACES.map(([v, l]) => `<button data-go="${v}" ${S.view === v ? `aria-current="page"` : ""}>${l}${count[v] ? `<i>${count[v]}</i>` : ""}</button>`).join("");
+    $("#to-settings").setAttribute("aria-pressed", String(S.view === "settings"));
   }
   $$("[data-go]", head).forEach(b => b.onclick = () => go(b.dataset.go));
+  const lib = S.st.library, keys = ed ? (VIEWS[S.view].open() && HINTS[S.view]) || [] : [[S.st.hotkey, `Record ${S.st.settings.format === "gif" ? "a GIF" : "a video"}`], ["PrtSc", "Print"]];
+  $("#hints").innerHTML = `<span>${lib.length} ${lib.length === 1 ? "file" : "files"}, ${bytes(lib.reduce((a, i) => a + i.bytes, 0))}</span>${keys.map(([k, t]) => `<div>${keysHTML(k)}${t}</div>`).join("")}`;
 }
 
 function go(v, keepScroll) {
@@ -220,7 +230,7 @@ function stageText(j) {
   return ({ queued: "Waiting", start: "Starting…", setup: "Preparing the downloader…", probe: "Reaching the site…", convert: "Converting…", load: "Reading…", search: "Looking for the best balance…", decode: "Reading the video…" }[j.stage]) || `Saving, ${Math.round(j.progress * 100)}%`;
 }
 
-const progress = (v, unknown) => `<div class="progress ${unknown ? "unknown" : ""}"><i style="--v:${v}"></i></div>`;
+const progress = (v, unknown) => `<div class="meter ${unknown ? "indet" : ""}"><i style="--v:${v}"></i></div>`;
 const working = text => `<div class="phase"><span class="dot live"></span>${text}</div>`;
 
 function jobRow(j) {
@@ -251,7 +261,7 @@ function onJob(j) {
   S.jobs[j.id] = j;
   const el = $(`[data-job="${j.id}"]`);
   if (el && prev && prev.done === j.done && prev.stage === j.stage) {
-    const bar = $(".progress i", el); if (bar) bar.style.setProperty("--v", j.progress);
+    const bar = $(".meter i", el); if (bar) bar.style.setProperty("--v", j.progress);
     const st = $(".st", el); if (st) st.textContent = stageText(j);
     return;
   }
@@ -286,8 +296,8 @@ const keysHTML = combo => `<span class="kb">${combo.split("+").map(k => `<kbd>${
 
 const DRAWING = {
   mp4: `<svg class="drawing" viewBox="0 0 200 120" aria-hidden="true"><path class="thick" d="M12 34V12h26M162 12h26v22M188 86v22h-26M38 108H12V86"/><circle class="solid" cx="100" cy="60" r="21"/></svg>`,
-  gif: `<svg class="drawing" viewBox="0 0 200 120" aria-hidden="true"><rect x="64" y="10" width="124" height="74" rx="5" class="faint"/><rect x="42" y="22" width="124" height="74" rx="5" class="mid"/><rect x="20" y="34" width="124" height="74" rx="5" class="front"/><path class="solid" d="M70 53v36l31-18z"/></svg>`,
-  shot: `<svg class="drawing" viewBox="0 0 200 120" aria-hidden="true"><rect x="12" y="12" width="176" height="96" rx="5" class="faint"/><rect x="44" y="32" width="92" height="54" class="dash"/><path class="solid" d="M130 78v29l7-7 5 11 6-3-5-10h10z"/></svg>`,
+  gif: `<svg class="drawing" viewBox="0 0 200 120" aria-hidden="true"><rect x="64" y="10" width="124" height="74" class="faint"/><rect x="42" y="22" width="124" height="74" class="mid"/><rect x="20" y="34" width="124" height="74" class="front"/><path class="solid" d="M70 53v36l31-18z"/></svg>`,
+  shot: `<svg class="drawing" viewBox="0 0 200 120" aria-hidden="true"><rect x="12" y="12" width="176" height="96" class="faint"/><rect x="44" y="32" width="92" height="54" class="dash"/><path class="solid" d="M130 78v29l7-7 5 11 6-3-5-10h10z"/></svg>`,
 };
 
 function machine(format) {
@@ -307,7 +317,7 @@ function machine(format) {
   return `<section class="machine ${mine ? "live" : ""}">
     ${DRAWING[format]}
     <h2>${gif ? "GIF" : "Video"}</h2><p>${gif ? "A short, silent loop that plays anywhere." : "An area, a window or a whole screen, with sound."}</p>
-    ${mine ? captureBlock() : `<button class="btn primary start" data-start="${format}" ${busy ? "disabled" : ""}>Record ${gif ? "a GIF" : "a video"}</button>`}
+    ${mine ? captureBlock() : `<button class="play" data-start="${format}" ${busy ? "disabled" : ""}>${svg("rec")}Record</button>`}
     <div class="short">${s.format === format ? `${keysHTML(S.st.hotkey)}starts and stops` : `<button class="link" data-hot="${format}">Use the shortcut for ${gif ? "GIFs" : "videos"}</button>`}</div>
     <div class="opts">${opts.join("")}</div>
   </section>`;
@@ -320,7 +330,7 @@ view("capture", {
       <section class="machine">
         ${DRAWING.shot}
         <h2>Print</h2><p>A picture of the screen, frozen while you choose.</p>
-        <button class="btn primary start" data-shot="">Print an area</button>
+        <button class="play" data-shot="">${svg("shot")}Print</button>
         <div class="short" id="print-short">${s.printKey ? `${keysHTML("PrtSc")}does the same` : "The PrtSc key is off"}</div>
         <div class="opts">
           <button class="opt" data-shot="screen"><div><b>Print every screen</b></div>${keysHTML("Ctrl+PrtSc")}</button>
@@ -330,7 +340,7 @@ view("capture", {
           ${row("Answer the PrtSc key", onOff("pk", s.printKey, "Answer the Print Screen key"), `<button class="link" id="ps-settings">Windows answers it too?</button>`)}
         </div>
       </section></div>
-      <footer class="both"><b>Both recordings</b>${row("Wait before choosing", seg("delay", [[0, "No"], [3, "3 s"], [5, "5 s"], [10, "10 s"]], s.delay))}${row("Show the cursor", onOff("cursor", s.cursor, "Show the cursor"))}</footer>`;
+      <div class="both"><b>Video and GIF</b><span class="hatch"></span>${row("Wait before choosing", seg("delay", [[0, "No"], [3, "3 s"], [5, "5 s"], [10, "10 s"]], s.delay))}${row("Show the cursor", onOff("cursor", s.cursor, "Show the cursor"))}</div>`;
   },
   bind() {
     $$("[data-start]").forEach(b => b.onclick = async () => {
@@ -395,9 +405,9 @@ view("files", {
 view("settings", {
   html() {
     const keys = [[S.st.hotkey, `Record ${S.st.settings.format === "gif" ? "a GIF" : "a video"}; again to stop and save`], ["PrtSc", "Print an area, a window or a screen"], ["Alt+PrtSc", "Print the active window"], ["Ctrl+PrtSc", "Print every screen"], ["Esc", "Cancel the choice or close the recording bar"], ["Enter", "Start or stop, with the recording bar in focus"], ["Space", "Play and pause while cutting or editing sound"]];
-    return `<section><h2>Where files go</h2><p class="path">${esc(S.st.settings.outputDir)}</p>
+    return `<section class="panel"><h2>Where files go</h2><p class="path">${esc(S.st.settings.outputDir)}</p>
         <div class="btns"><button class="btn" id="choose">Change folder</button><button class="btn" id="open-folder">Open folder</button></div></section>
-      <section><h2>Shortcuts</h2><p>The first four also work with the window closed, while Comet is in the tray.</p>
+      <section class="panel"><h2>Shortcuts</h2><p>The first four also work with the window closed, while Comet is in the tray.</p>
         <dl>${keys.map(([k, t]) => `<dt>${keysHTML(k)}</dt><dd>${t}</dd>`).join("")}</dl></section>`;
   },
   bind() {
@@ -410,13 +420,13 @@ function sheet(title, html, bind) {
   closeSheet();
   const el = document.createElement("div");
   el.id = "sheet";
-  el.innerHTML = `<div class="sheet" role="dialog" aria-label="${esc(title)}"><div class="sheet-head"><h2>${title}</h2><button class="btn icon" data-close title="Close">${svg("x")}</button></div><div class="sheet-body"></div></div>`;
+  el.innerHTML = `<div class="sheet" role="dialog" aria-label="${esc(title)}"><div class="modal-head"><h2>${title}</h2><button class="btn icon" data-close title="Close">${svg("x")}</button></div><div class="sheet-body"></div></div>`;
   const body = $(".sheet-body", el);
   el.draw = () => { body.innerHTML = html(); bind(body, el.draw); bindJobs(body); };
   el.onmousedown = e => { if (e.target === el) closeSheet(); };
   el.keys = e => { e.stopPropagation(); if (e.key === "Escape") closeSheet(); };
   addEventListener("keydown", el.keys, true);
-  $("#head").inert = $("#main").inert = true;
+  $("#bar").inert = $("#main").inert = true;
   $("[data-close]", el).onclick = closeSheet;
   document.body.appendChild(el);
   el.draw();
@@ -426,7 +436,7 @@ function closeSheet() {
   const el = $("#sheet");
   if (!el) return;
   removeEventListener("keydown", el.keys, true);
-  $("#head").inert = $("#main").inert = false;
+  $("#bar").inert = $("#main").inert = false;
   el.remove();
 }
 

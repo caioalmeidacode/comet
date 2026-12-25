@@ -271,7 +271,7 @@ const AudioEd = {
       const y0 = mid - hi * amp, y1 = mid - lo * amp;
       g.fillRect(x, y0, 1, Math.max(1, y1 - y0));
     }
-    g.fillStyle = "rgba(255,255,255,.6)"; g.font = `500 ${12 * dpr}px Barlow, sans-serif`;
+    g.fillStyle = "rgba(255,255,255,.6)"; g.font = `500 ${11 * dpr}px "Geist Mono", monospace`;
     const secsSpan = span / this.rate();
     const step = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find(s => secsSpan / s <= W / (90 * dpr)) || 600;
     for (let t = Math.ceil(this.view.s / this.rate() / step) * step; t * this.rate() < this.view.e; t += step) {
@@ -349,7 +349,7 @@ view("audio", {
     const a = AudioEd;
     if (!a.t) return dropHTML("adrop", "Drop a song, a podcast or a video", "MP3, WAV, M4A, FLAC, WMA or the sound of a video", a.loading && "Opening and decoding…");
     return `<div class="transport">
-        <button class="play" id="a-play" title="Play (Space)">${svg("play")}</button>
+        <button class="toggle" id="a-play" title="Play (Space)">${svg("play")}</button>
         <span class="time"><b id="a-time">0:00.00</b></span><div id="a-sel"></div><span class="soft" id="a-status"></span>
         <span class="grow"></span>
         <span class="group"><button class="btn" id="a-undo" title="Ctrl+Z">Undo</button><button class="btn" id="a-redo" title="Ctrl+Y">Redo</button></span>
@@ -358,12 +358,12 @@ view("audio", {
       <div class="under"><canvas id="mini"></canvas><span class="group"><button class="btn icon" id="a-zout" title="Zoom out">−</button><button class="btn icon" id="a-zin" title="Zoom in">+</button><button class="btn" id="a-zsel" data-need-sel>Selection</button><button class="btn" id="a-fit">All</button></span></div>
       <div class="fillres" id="a-result" hidden></div>
       <div class="desk">
-        <section><h2>Censor the selection</h2>
+        <section class="panel"><h2>Censor the selection</h2>
           ${seg("cmode", [["fill", "Fill with music"], ["remove", "Remove"], ["mute", "Mute"], ["bleep", "Bleep"]], a.mode)}
           <p>${CENSOR[a.mode]}</p>
           <div class="btns"><button class="btn primary" id="a-censor" data-need-sel>Censor</button><button class="btn" id="a-hear" data-need-sel title="Plays 2.5 s before and after">Listen around it</button></div>
         </section>
-        <section><h2>Edit the selection</h2>
+        <section class="panel"><h2>Edit the selection</h2>
           <div class="ops">
             <span>Length</span><div><button class="btn" data-op="delete" data-need-sel>Cut out</button><button class="btn" data-op="keep" data-need-sel>Keep only this</button></div>
             <span>Fade</span><div><button class="btn" data-op="fadein" data-need-sel>In</button><button class="btn" data-op="fadeout" data-need-sel>Out</button></div>

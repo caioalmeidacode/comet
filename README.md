@@ -151,7 +151,7 @@ Data from `%LOCALAPPDATA%\Mercury`, `Looking Glass`, `Persephone` or `Cyclicus` 
 | `internal/sound/` | Clips, WAV, resampling, the timeline mixer and the editing project with the censor fill |
 | `internal/studio/` | Settings, library, job queues (encoding and downloads) and audio tracks; on Windows the picker, capture session, recorders, Print Screen hook, clipboard, tray, hotkey and shell integration (`*_windows.go`), with stubs for other systems (`platform_other.go`) |
 | `internal/server/` | Local listener, request decoding and JSON responses |
-| `web/` | Embedded interface: `app.js` with one file per editor |
+| `web/` | Embedded interface: `app.js` with one file per editor; `house.css` is the style shared by every app (type, buttons, panels, bars), `app.css` the layout of this one |
 | `assets/` | Icon sources |
 | `tools/icon/` | Icon generator: `assets/icon.svg`, `assets/comet.ico`, `web/img` |
 | `tools/winres/` | Windows resource generator |
@@ -159,4 +159,4 @@ Data from `%LOCALAPPDATA%\Mercury`, `Looking Glass`, `Persephone` or `Cyclicus` 
 
 ## License
 
-Fonts: Barlow, SIL Open Font License (`web/fonts/LICENSE.txt`).
+Fonts: Geist, Geist Mono and Geist Pixel, SIL Open Font License (`web/fonts/LICENSE.txt`).

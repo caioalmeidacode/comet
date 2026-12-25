@@ -68,7 +68,7 @@ const VideoEd = {
         ${gif ? `${field("Frames per second", "", seg("vfps", [[10, "10"], [15, "15"], [20, "20"], [30, "30"]], o.fps))}
         ${field("Largest file", "", presets("vmb", [2, 5, 8, 0], o.mb, x => x ? x + " MB" : "Any"))}
         ${field("Colors", "", seg("vdither", DITHER, o.dither))}` : `${field("Quality", "", seg("vq2", QUALITY, o.quality))}
-        ${v.src.audio ? field("Sound", "", onOff("vmute", !o.mute, "Sound") + (o.mute ? "" : `<input type="range" id="vvol" aria-label="Volume" min="0" max="2" step="0.05" value="${o.volume}"><i id="vvol-l">${Math.round(o.volume * 100)}%</i>`)) : ""}`}
+        ${v.src.audio ? field("Sound", "", onOff("vmute", !o.mute, "Sound") + (o.mute ? "" : `<input type="range" id="vvol" aria-label="Volume" min="0" max="2" step="0.05" value="${o.volume}" style="--p:${o.volume * 50}%"><i id="vvol-l">${Math.round(o.volume * 100)}%</i>`)) : ""}`}
         <button class="btn primary start" id="vexport" ${running || v.length() < 100 ? "disabled" : ""}>Export ${gif ? "GIF" : "MP4"}</button>
         ${job ? `<div class="jobs">${jobRow(job)}</div>` : ""}`;
     }, (el, draw) => {
@@ -84,7 +84,7 @@ const VideoEd = {
       });
       bindOnOff("vmute", on => { o.mute = !on; draw(); });
       const vol = $("#vvol", el);
-      if (vol) vol.oninput = () => { o.volume = +vol.value; $("#vvol-l").textContent = Math.round(o.volume * 100) + "%"; };
+      if (vol) vol.oninput = () => { o.volume = +vol.value; vol.style.setProperty("--p", o.volume * 50 + "%"); $("#vvol-l").textContent = Math.round(o.volume * 100) + "%"; };
       $("#vexport", el).onclick = async () => {
         const edit = { keep: v.keep(), crop: v.crop, maxPx: o.maxPx, mute: o.mute, volume: o.volume, quality: o.quality, fps: o.format === "gif" ? o.fps : 0 };
         const r = await act(() => api("POST", "/api/video/export", { source: v.src.token, edit, format: o.format, gif: { maxBytes: Math.round(o.mb * 1e6), maxPx: o.maxPx, dither: o.dither } }));
@@ -135,7 +135,7 @@ view("cut", {
         <div class="no-preview" id="nopv" hidden>This video cannot be shown here, but it still exports.</div>
       </div>
       <div class="transport">
-        <button class="play" id="vplay" title="Play (Space)">${svg("play")}</button>
+        <button class="toggle" id="vplay" title="Play (Space)">${svg("play")}</button>
         <span class="time"><b id="vtime">0:00.00</b> of ${stamp(v.src.duration)}</span>
         ${v.cropMode ? `<span class="soft">Drag over the picture to choose what stays.</span><span class="grow"></span>${v.crop ? `<button class="btn" id="vuncrop">Whole picture</button>` : ""}<button class="btn primary" id="vcrop">Done</button>`
         : `<span class="grow"></span><span class="group"><button class="btn" id="mark-in" title="Key [">Start here</button><button class="btn" id="mark-out" title="Key ]">End here</button></span>
