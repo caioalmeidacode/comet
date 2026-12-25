@@ -159,4 +159,4 @@ Data from `%LOCALAPPDATA%\Mercury`, `Looking Glass`, `Persephone` or `Cyclicus` 
 
 ## License
 
-Fonts: Barlow, Barlow Condensed and Geist Mono, SIL Open Font License (`web/fonts/LICENSE.txt`).
+Fonts: Barlow, SIL Open Font License (`web/fonts/LICENSE.txt`).
